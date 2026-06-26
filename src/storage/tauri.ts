@@ -347,9 +347,26 @@ export interface PopoutEnvelope {
   payload: string | null;
 }
 
-export async function takePopoutPayload(label: string): Promise<PopoutEnvelope | null> {
-  const raw = await invoke<string | null>("take_popout_payload", { label });
-  return raw ? (JSON.parse(raw) as PopoutEnvelope) : null;
+// The Rust `take_popout_payload` command is one-shot: it removes the stashed
+// envelope on first read. React StrictMode (dev) double-invokes the mounting
+// effect that pulls the payload, and the first run is cancelled before it
+// commits — so without memoization the second run hits an already-empty map,
+// gets null, and the pop-out loses its seeded payload/targetId (module panels
+// render "Unsupported window type"; viewer/inspector show an empty state).
+// Cache the first resolution per window label so every caller in this
+// window-local JS context observes the same envelope. Labels are unique per
+// window and the context dies with the window, so this never grows or staleness.
+const _popoutPayloadCache = new Map<string, Promise<PopoutEnvelope | null>>();
+
+export function takePopoutPayload(label: string): Promise<PopoutEnvelope | null> {
+  let cached = _popoutPayloadCache.get(label);
+  if (!cached) {
+    cached = invoke<string | null>("take_popout_payload", { label }).then((raw) =>
+      raw ? (JSON.parse(raw) as PopoutEnvelope) : null,
+    );
+    _popoutPayloadCache.set(label, cached);
+  }
+  return cached;
 }
 
 /** The shape carried in a "module" popout's opaque payload. */
