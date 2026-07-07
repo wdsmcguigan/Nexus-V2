@@ -25,7 +25,13 @@ Effort tag: **S** (≤ 1 day) / **M** (1-5 days) / **L** (≥ 1 week).
 
 ## 🔴 Broken or incorrect
 
-_None currently._
+> Added 2026-07-07 from the audit recorded in `docs/roadmap-2026-H2-plan.md` (Month 1). All three verified against source, not sub-agent hearsay.
+
+| # | Item | Where | What's wrong | Definition of done | Effort |
+|---|---|---|---|---|---|
+| 33 | **Relay enrollment rate-limit is dead code** | `relay-server/src/routes.rs:~163` (insert) + `:~210` (check) | `attempts` is inserted as `0` and **never incremented** — the `if attempts >= 10` guard in `fetch_enroll_session` can never fire. `docs/security-model.md` §Device enrollment documents "max 10 attempts" as a real protection; it does not exist. Combined with a 6-digit code (`crypto.rs:51`, ~20 bits) and 10-min TTL, an on-path attacker can brute-force the enrollment code and decrypt the vault key during an active window. | `UPDATE enroll_sessions SET attempts = attempts + 1` before the check; return 429 once over; add a test that the 11th fetch is rejected. Lengthen `generate_enrollment_code()` to 8–10 base32 chars (~40–50 bits). Update `security-model.md`. | S |
+| 34 | **`apply_mutation` is not atomic (log vs. projection can diverge)** | `src-tauri/src/db/queries.rs:1242-1248` | `apply_mutation` INSERTs the `mutations` log row, then calls `apply_mutation_to_tables` as a **separate, unguarded** step. If the table-apply errors, the mutation is durably logged but never applied → the log and derived state diverge permanently (and it replays wrong on rehydrate). The entire 3464-line `queries.rs` contains exactly **one** `unchecked_transaction`. | Wrap log-insert + table-apply in one transaction; commit only on success. | M |
+| 35 | **Multi-statement & read-modify-write mutation arms lack transactions** | `src-tauri/src/db/queries.rs` — `SET_CUSTOM_FIELD_VALUE`/`CLEAR_CUSTOM_FIELD_VALUE` (`:1403`, `:1422`), `UPDATE_FLAG`/`COMPLETE_FLAG` (`:1616`, `:1632`), and any `DELETE_*`/`REORDER_*` arm touching ≥2 tables | Read → JSON-merge → write with no transaction loses concurrent updates (the desktop+iOS multi-device case); the read also swallows failure via `unwrap_or_else(|_| "{}")`, silently resurrecting a blank object if the row is missing. Multi-table deletes/reorders can leave orphaned rows on mid-arm failure. | Wrap each such arm in `self.conn.unchecked_transaction()` … `commit()`; propagate the read error instead of defaulting to `{}`. | M–S |
 
 ---
 

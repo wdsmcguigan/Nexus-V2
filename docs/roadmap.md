@@ -4,6 +4,8 @@ Last updated: 2026-05-24
 
 Single reference for shipped work, confirmed deferred items, and upcoming epics. For design rationale see `docs/architecture.md`; for terminology see `docs/glossary.md`.
 
+> **Forward plan:** for the sequenced July–December 2026 development plan (36 tracked tasks, week-level breakdowns, acceptance criteria), see **`docs/roadmap-2026-H2-plan.md`**. It supersedes the "Upcoming Epics" ordering below.
+
 ---
 
 ## Shipped Epics

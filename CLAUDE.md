@@ -12,6 +12,8 @@ Epics shipped so far: EP-0 (data model + filtering), EP-1 (workspace layouts + k
 
 > **For what's broken/unfinished, see `docs/known-gaps.md`** — single canonical register of stubs, partial implementations, and planned gaps. Read it before assuming a feature is "done".
 
+> **Agent operating level: read `docs/AGENT-HANDOFF.md` before non-trivial work.** It carries the judgment layer this project expects of any agent — the six-surface blast-radius checklist, verification discipline, real failure incidents, session hygiene, and a copy-paste prompt addendum. Companion generic doctrine: load the `fable5-doctrine` skill (full handbook at `/Volumes/WDSM_Jebediah/VIBECODING/FABLE 5/fable5-handbook/`). Forward plan: `docs/roadmap-2026-H2-plan.md` (the sequencing is load-bearing).
+
 ---
 
 ## Essential Commands
