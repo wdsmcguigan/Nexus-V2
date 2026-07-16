@@ -19,7 +19,7 @@ import { ContactsPanel } from "@/components/contacts/ContactsPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { CalendarPanel } from "@/components/calendar/CalendarPanel";
 import { EventCreateModal } from "@/components/calendar/EventCreateModal";
-import { useWorkspace, setDockviewApi, setDefaultLayoutJson, getDefaultLayoutJson, scheduleAutoSave, getDockviewApi } from "@/state/workspace";
+import { useWorkspace, setDockviewApi, setDefaultLayoutJson, getDefaultLayoutJson, scheduleAutoSave, getDockviewApi, applyCollapsedConstraints } from "@/state/workspace";
 import { isTauri, openPopoutWindow, encodeModulePopoutPayload, type PopoutKind } from "@/storage/tauri";
 import { useTotalInboxUnread } from "@/storage/useStore";
 import { localStore } from "@/storage/local";
@@ -88,7 +88,14 @@ function DockviewTab(props: IDockviewPanelHeaderProps) {
   // Navigation is never detachable; all other panels (including modules) are.
   const detachable = isTauri() && props.api.id.split("-")[0] !== "nav";
   return (
-    <div className="group/tab flex h-full items-center pl-1">
+    <div
+      className="group/tab flex h-full items-center pl-1"
+      // Double-click toggles group maximize — quick "focus on this panel".
+      onDoubleClick={() => {
+        if (props.api.isMaximized()) props.api.exitMaximized();
+        else props.api.maximize();
+      }}
+    >
       <GripVertical size={11} className="mr-0.5 shrink-0 text-text-muted opacity-40" />
       <DockviewDefaultTab {...props} hideClose />
       {detachable && (
@@ -218,6 +225,9 @@ function initLayout(event: DockviewReadyEvent) {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     api.fromJSON(activeWs.dockviewLayout as any);
   }
+  // Rail constraints aren't part of the serialized layout — re-pin them so
+  // collapsed panels can't be drag-resized after restore.
+  applyCollapsedConstraints(api, activeWs?.collapsedPanels ?? {});
 
   // Trigger auto-save on any dockview layout change (resize, rearrange, float).
   api.onDidLayoutChange(() => {

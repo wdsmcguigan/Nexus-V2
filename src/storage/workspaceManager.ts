@@ -34,6 +34,9 @@ export interface WorkspaceSnapshot {
   /** Dockview serialized layout — null means use default initLayout. */
   dockviewLayout: unknown;
   viewerPinState: Record<string, string | null>;
+  /** Collapsed panels: panelId → remembered expanded width (px). Absent on
+   * older snapshots — treat as none collapsed. */
+  collapsedPanels?: Record<string, number>;
   listPanelState: Record<string, ListPanelSnapshotState | null>;
   selectedFolderId: string;
   activeFilter: MetadataFilter;
@@ -95,6 +98,7 @@ export function makeDefaultWorkspace(): WorkspaceSnapshot {
     autoSave: false,
     dockviewLayout: null,
     viewerPinState: {},
+    collapsedPanels: {},
     listPanelState: {},
     selectedFolderId: "inbox",
     activeFilter: {},

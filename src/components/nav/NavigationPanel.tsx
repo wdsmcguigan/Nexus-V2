@@ -21,7 +21,7 @@ import {
   Check,
   type LucideIcon,
 } from "lucide-react";
-import { Panel } from "@/components/panel/Panel";
+import { Panel, PanelCollapseButton } from "@/components/panel/Panel";
 import { PanelHeader } from "@/components/panel/PanelHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -890,7 +890,14 @@ export function NavigationPanel() {
     <Panel
       panelId={PANEL_ID}
       type="navigation"
-      header={<PanelHeader title="Mail" hideHandle />}
+      collapsible
+      header={
+        <PanelHeader
+          title="Mail"
+          hideHandle
+          actions={<PanelCollapseButton panelId={PANEL_ID} />}
+        />
+      }
     >
       <div data-scroll className="nx-scroll h-full overflow-auto">
         {/* NAV-ACCOUNT-DOT */}
