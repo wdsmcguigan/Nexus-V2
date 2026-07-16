@@ -33,20 +33,33 @@ export function PopoutHost({ label }: { label: string }) {
   }, [label]);
 
   // Tell the main window when we close (OS chrome or ⌘W) so it untracks us.
+  // cancelled-flag: under StrictMode double-mount, cleanup can run before the
+  // async registration resolves — unregister in the continuation, not just
+  // the cleanup, or one listener leaks per mount.
   React.useEffect(() => {
+    let cancelled = false;
     let unlisten: (() => void) | undefined;
     (async () => {
       const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
-      unlisten = await getCurrentWebviewWindow().onCloseRequested(() => {
+      const un = await getCurrentWebviewWindow().onCloseRequested(() => {
         void emitPopoutClosed(label);
       });
+      if (cancelled) {
+        un();
+        return;
+      }
+      unlisten = un;
     })();
-    return () => unlisten?.();
+    return () => {
+      cancelled = true;
+      unlisten?.();
+    };
   }, [label]);
 
   // Report geometry (debounced) on move/resize so the main window can persist
   // it for multi-monitor restore on next launch.
   React.useEffect(() => {
+    let cancelled = false;
     let unMove: (() => void) | undefined;
     let unResize: (() => void) | undefined;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -60,11 +73,22 @@ export function PopoutHost({ label }: { label: string }) {
     (async () => {
       const { getCurrentWebviewWindow } = await import("@tauri-apps/api/webviewWindow");
       const w = getCurrentWebviewWindow();
-      unMove = await w.onMoved(report);
-      unResize = await w.onResized(report);
+      const move = await w.onMoved(report);
+      if (cancelled) {
+        move();
+        return;
+      }
+      unMove = move;
+      const resize = await w.onResized(report);
+      if (cancelled) {
+        resize();
+        return;
+      }
+      unResize = resize;
       report(); // capture the initial placement once
     })();
     return () => {
+      cancelled = true;
       unMove?.();
       unResize?.();
       if (timer) clearTimeout(timer);
