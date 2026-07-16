@@ -301,6 +301,31 @@ export function Workspace() {
     document.title = unread > 0 ? `(${unread}) Nexus` : "Nexus";
   }, [unread]);
 
+  // F6 / Shift+F6 cycles keyboard focus between visible docked panels
+  // (spec §10.2, §6.2). Panel sections are focusable (tabIndex=-1) and
+  // activate themselves via onFocusCapture; collapsed rails are skipped.
+  React.useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (e.key !== "F6") return;
+      e.preventDefault();
+      const panels = Array.from(
+        document.querySelectorAll<HTMLElement>(
+          "section[data-panel-id]:not([data-panel-collapsed])",
+        ),
+      ).filter((el) => el.offsetParent !== null);
+      if (panels.length === 0) return;
+      const current = panels.findIndex((el) => el.contains(document.activeElement));
+      const dir = e.shiftKey ? -1 : 1;
+      const next =
+        current === -1
+          ? (dir === 1 ? panels[0] : panels[panels.length - 1])
+          : panels[(current + dir + panels.length) % panels.length];
+      next?.focus();
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
   // During any drag operation, disable pointer-events on iframes so they don't
   // swallow dragover/drop events fired at the parent document.
   React.useEffect(() => {
@@ -472,6 +497,20 @@ export function Workspace() {
           }
         }}
       >
+        {/* Skip link (spec §10.2) — first Tab stop; jumps past nav to the list. */}
+        <a
+          href="#mail-list"
+          onClick={(e) => {
+            e.preventDefault();
+            const row = document.querySelector<HTMLElement>(
+              '[data-panel-type="list"] [data-list-row][tabindex="0"]',
+            );
+            (row ?? document.querySelector<HTMLElement>('[data-panel-type="list"]'))?.focus();
+          }}
+          className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded-sm focus:bg-surface-4 focus:px-3 focus:py-1.5 focus:text-body focus:text-text-primary focus:shadow-l3"
+        >
+          Skip to mail list
+        </a>
         <WorkspaceChrome onShowHistory={() => setHistoryOpen(true)} />
 
         <div className="relative min-h-0 flex-1" data-body-tint-level={bodyTintLevel}>

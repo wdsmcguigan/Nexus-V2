@@ -842,9 +842,13 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
           role="grid"
           aria-multiselectable
           aria-label="Email list"
+          aria-rowcount={vItems.length}
           className="nx-scroll h-full overflow-auto outline-none"
         >
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+          <div
+            role="presentation"
+            style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
+          >
             {virtualizer.getVirtualItems().map((vi) => {
               const item = vItems[vi.index];
               if (!item) return null;
@@ -853,6 +857,8 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                 return (
                   <div
                     key={`h-${vi.index}`}
+                    role="row"
+                    aria-rowindex={vi.index + 1}
                     data-index={vi.index}
                     ref={virtualizer.measureElement}
                     style={{
@@ -865,7 +871,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                     }}
                     className="flex items-center border-b border-border-subtle bg-surface-1 px-4"
                   >
-                    <span className="text-overline uppercase text-text-tertiary">
+                    <span role="gridcell" className="text-overline uppercase text-text-tertiary">
                       {item.label}
                     </span>
                   </div>
@@ -885,6 +891,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
               return (
                 <div
                   key={msg.id}
+                  role="presentation"
                   data-index={vi.index}
                   ref={virtualizer.measureElement}
                   style={{
@@ -918,6 +925,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                       selected={isSelected || isSinglySelected}
                       focused={isFocused}
                       tabbable={msg.id === tabSeedId}
+                      ariaRowIndex={vi.index + 1}
                       ghosted={!isPanelFocused}
                       inSelectionSet={isSelected}
                       labels={msgLabels}

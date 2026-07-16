@@ -181,7 +181,9 @@ export function EmailRowContextMenu({
 
   return (
     <ContextMenu.Root>
-      <ContextMenu.Trigger style={{ display: "contents" }}>{children}</ContextMenu.Trigger>
+      <ContextMenu.Trigger role="presentation" style={{ display: "contents" }}>
+        {children}
+      </ContextMenu.Trigger>
       <ContextMenu.Portal>
         <ContextMenu.Content
           className={cn(
