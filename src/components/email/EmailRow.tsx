@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { labelLeaf } from "@/lib/labels";
 import { Avatar } from "@/components/ui/Avatar";
 import { Tag } from "@/components/ui/Tag";
 import { pickPanelLink } from "@/design-system/tokens";
@@ -304,8 +305,13 @@ export const EmailRow = React.memo(function EmailRow({
           )}
         >
           {labels.slice(0, maxLabels).map((l) => (
-            <Tag key={l.id} color={l.color as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8} size="sm">
-              {l.name}
+            <Tag
+              key={l.id}
+              color={l.color as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}
+              size="sm"
+              title={l.name}
+            >
+              {labelLeaf(l.name)}
             </Tag>
           ))}
         </div>
