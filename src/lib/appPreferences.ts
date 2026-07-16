@@ -26,6 +26,14 @@ export interface AppPreferences {
   lastUsedCalendarLocalId?: string;
   /** Panel color identity preferences (defaults + body-tint level). */
   panelColors: PanelColorPrefs;
+  /** Navigation panel display prefs — persisted so label/tag sort and
+   * visibility honor spatial memory across launches. */
+  navPrefs: {
+    showLabels: boolean;
+    showTags: boolean;
+    labelSort: string;
+    tagSort: string;
+  };
 }
 
 const DEFAULTS: AppPreferences = {
@@ -37,6 +45,7 @@ const DEFAULTS: AppPreferences = {
   contactsSyncEnabled: {},
   calendarSyncEnabled: {},
   panelColors: { colors: {}, moduleColors: {}, bodyTintLevel: "L2" },
+  navPrefs: { showLabels: true, showTags: true, labelSort: "manual", tagSort: "count-desc" },
 };
 
 const STORAGE_KEY = "nexus_app_prefs_v1";
