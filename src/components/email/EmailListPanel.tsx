@@ -332,23 +332,27 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
       }
 
       function advanceAfterAction() {
-        // After archive/delete, move focus to next message (or prev if at end)
+        // After archive/delete, advance the cursor to the next message (or
+        // prev if at end). Only open it if the removed message was the one
+        // being read — the cursor itself never opens (spec §6.4).
         const next = msgList[Math.min(msgList.length - 1, Math.max(0, idx + 1))];
         const target = next && next.id !== activeId ? next : msgList[Math.max(0, idx - 1)];
         if (target) {
-          openEmail(target.id);
+          setFocusedRow(target.id);
+          if (selectedEmailId === activeId) openEmail(target.id);
           scrollToMsg(target.id);
         }
       }
 
+      // j/k move the cursor without opening (spec §6.4) — Enter/Space opens.
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         const next = msgList[Math.min(msgList.length - 1, Math.max(0, idx + 1))];
-        if (next) { openEmail(next.id); scrollToMsg(next.id); }
+        if (next) { setFocusedRow(next.id); scrollToMsg(next.id); }
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
         const prev = msgList[Math.max(0, (idx === -1 ? 0 : idx) - 1)];
-        if (prev) { openEmail(prev.id); scrollToMsg(prev.id); }
+        if (prev) { setFocusedRow(prev.id); scrollToMsg(prev.id); }
       } else if (e.key === "Enter" || e.key === " ") {
         if (activeId) { e.preventDefault(); openEmail(activeId); }
       } else if (e.key === "I") {
