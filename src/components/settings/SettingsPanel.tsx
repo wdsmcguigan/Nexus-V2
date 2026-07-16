@@ -48,7 +48,6 @@ import { useAccounts } from "@/storage/useStore";
 import {
   isTauri,
   syncGmailNow,
-  startGmailOAuth,
   disconnectAccount,
   getRelayStatus,
   setRelayUrl,
@@ -64,6 +63,7 @@ import {
   type RelayStatus,
 } from "@/storage/tauri";
 import { toast } from "sonner";
+import { AddAccountModal } from "@/components/onboarding/AddAccountModal";
 import { CustomFieldsSettings } from "@/components/settings/CustomFieldsSettings";
 import { RulesSettings } from "@/components/settings/RulesSettings";
 import { TemplatesSettings } from "@/components/settings/TemplatesSettings";
@@ -1360,6 +1360,7 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
   }
 
   const [activeSection, setActiveSection] = React.useState<"accounts" | "preferences" | "fields" | "relay" | "rules" | "templates" | "calendar" | "shortcuts">("accounts");
+  const [addAccountOpen, setAddAccountOpen] = React.useState(false);
   const [rebindingAction, setRebindingAction] = React.useState<ShortcutAction | null>(null);
 
   React.useEffect(() => {
@@ -1420,8 +1421,8 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   <Mail size={32} className="text-text-muted" />
                   <p className="text-body text-text-tertiary">No accounts connected yet.</p>
                   {isTauri() && (
-                    <Button variant="primary" size="md" onClick={() => startGmailOAuth()}>
-                      Connect Gmail
+                    <Button variant="primary" size="md" onClick={() => setAddAccountOpen(true)}>
+                      Connect an account
                     </Button>
                   )}
                   {!isTauri() && (
@@ -1446,11 +1447,18 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
 
               {accounts.length > 0 && isTauri() && (
                 <div className="px-4 py-3">
-                  <Button variant="secondary" size="md" onClick={() => startGmailOAuth()}>
+                  <Button variant="secondary" size="md" onClick={() => setAddAccountOpen(true)}>
                     <Mail size={14} />
                     Add account
                   </Button>
                 </div>
+              )}
+
+              {addAccountOpen && (
+                <AddAccountModal
+                  onConnected={() => setAddAccountOpen(false)}
+                  onClose={() => setAddAccountOpen(false)}
+                />
               )}
 
               {accounts.length > 0 && (

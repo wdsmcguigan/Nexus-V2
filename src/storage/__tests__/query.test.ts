@@ -60,6 +60,45 @@ describe("queryMessages — tag filter", () => {
   });
 });
 
+describe("queryMessages — account filter", () => {
+  it("returns only messages owned by that account", () => {
+    const m1 = store.messages.get("m1")!;
+    const m2 = store.messages.get("m2")!;
+    store.putMessage({ ...m1, accountId: "acc-a" });
+    store.putMessage({ ...m2, accountId: "acc-b" });
+
+    const { items } = queryMessages({ accountId: "acc-a" }, store);
+    expect(items.map((m) => m.id)).toEqual(["m1"]);
+  });
+
+  it("account axis intersects with folder axis", () => {
+    const m1 = store.messages.get("m1")!;
+    const m5 = store.messages.get("m5")!;
+    store.putMessage({ ...m1, accountId: "acc-a" });
+    store.putMessage({ ...m5, accountId: "acc-a" });
+
+    const { items } = queryMessages(
+      { accountId: "acc-a", folderId: FOLDER_IDS.personal },
+      store,
+    );
+    expect(items.map((m) => m.id)).toEqual(["m5"]);
+  });
+
+  it("re-putting a message with a new account updates the index", () => {
+    const m1 = store.messages.get("m1")!;
+    store.putMessage({ ...m1, accountId: "acc-a" });
+    store.putMessage({ ...m1, accountId: "acc-b" });
+
+    expect(queryMessages({ accountId: "acc-a" }, store).items).toEqual([]);
+    expect(queryMessages({ accountId: "acc-b" }, store).items.map((m) => m.id)).toEqual(["m1"]);
+  });
+
+  it("returns empty for an unknown account", () => {
+    const { items } = queryMessages({ accountId: "acc-nope" }, store);
+    expect(items).toEqual([]);
+  });
+});
+
 describe("queryMessages — status filter", () => {
   it("returns messages with the status", () => {
     const { items } = queryMessages({ statusId: STATUS_IDS.triage }, store);

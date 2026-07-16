@@ -299,7 +299,7 @@ impl VaultDb {
                     from_addr_json, to_addrs_json, cc_addrs_json, bcc_addrs_json,
                     attachment_refs_json, custom_fields_json,
                     flags_read, flags_answered, flags_draft, flags_flagged,
-                    ical_data
+                    ical_data, provider_account_id
              FROM messages WHERE vault_id = ?1
              ORDER BY received_at DESC LIMIT 2000",
         )?;
@@ -349,6 +349,7 @@ impl VaultDb {
                     "flagged": r.get::<_, bool>(23)?
                 },
                 "icalData": r.get::<_, Option<String>>(24)?,
+                "accountId": r.get::<_, Option<String>>(25)?,
                 "labelIds": [],
                 "tags": []
             });
@@ -415,7 +416,8 @@ impl VaultDb {
                     m.status_id, m.priority, m.star, m.pinned, m.muted, m.notes, m.flag_json,
                     m.from_addr_json, m.to_addrs_json, m.cc_addrs_json, m.bcc_addrs_json,
                     m.attachment_refs_json, m.custom_fields_json,
-                    m.flags_read, m.flags_answered, m.flags_draft, m.flags_flagged
+                    m.flags_read, m.flags_answered, m.flags_draft, m.flags_flagged,
+                    m.provider_account_id
              FROM messages m
              INNER JOIN message_labels ml ON ml.message_id = m.id
              WHERE m.vault_id = ?1 AND ml.label_id = ?2
@@ -466,6 +468,7 @@ impl VaultDb {
                     "draft": r.get::<_, bool>(22)?,
                     "flagged": r.get::<_, bool>(23)?
                 },
+                "accountId": r.get::<_, Option<String>>(24)?,
                 "labelIds": [],
                 "tags": []
             });

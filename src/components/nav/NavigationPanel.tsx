@@ -46,7 +46,7 @@ import { localStore } from "@/storage/local";
 import * as Mut from "@/state/mutations";
 import { cn } from "@/lib/utils";
 import type { PanelLink } from "@/design-system/tokens";
-import type { Folder as FolderType, Label as LabelType } from "@/data/types";
+import type { Account, Folder as FolderType, Label as LabelType } from "@/data/types";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
@@ -634,6 +634,62 @@ function FolderTreeNode({
   );
 }
 
+// ─── Account nav row ──────────────────────────────────────────────────────────
+
+/** Clickable account row — selects the `account:<id>` pseudo-folder (all mail
+ *  for that account); clicking the active account returns to the unified inbox. */
+function AccountNavRow({ account }: { account: Account }) {
+  const folderId = useWorkspace((s) => s.selectedFolderId);
+  const setFolder = useWorkspace((s) => s.setSelectedFolder);
+  const accountFolderId = `account:${account.id}`;
+  const active = folderId === accountFolderId;
+
+  return (
+    <button
+      type="button"
+      onClick={() => setFolder(active ? "inbox" : accountFolderId)}
+      className={cn(
+        "group/row relative flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left",
+        "transition-colors duration-fast ease-out",
+        "focus-visible:outline-none focus-visible:shadow-focus",
+        active
+          ? "bg-accent-soft text-text-primary"
+          : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+      )}
+    >
+      {active && (
+        <span
+          aria-hidden
+          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-xs bg-accent"
+        />
+      )}
+      <div className="relative shrink-0">
+        <Avatar
+          name={account.email}
+          size={20}
+          colorSeed={8}
+          src={account.photoUrl}
+          email={account.email}
+        />
+        <div
+          className={cn(
+            "absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-1 ring-surface-1",
+            SYNC_DOT_COLOR[account.syncStatus] ?? "bg-success",
+          )}
+        />
+      </div>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate font-mono text-mono-sm",
+          active ? "text-text-primary" : "text-text-secondary",
+        )}
+      >
+        {account.email}
+      </span>
+    </button>
+  );
+}
+
 // ─── Tag nav row ──────────────────────────────────────────────────────────────
 
 function TagNavRow({ tag }: { tag: string }) {
@@ -802,27 +858,7 @@ export function NavigationPanel() {
         {/* NAV-ACCOUNT-DOT */}
         <div className="border-b border-border-subtle px-2 py-2">
           {accounts.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={cn(
-                "flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left",
-                "transition-colors duration-fast hover:bg-surface-2",
-              )}
-            >
-              <div className="relative shrink-0">
-                <Avatar name={a.email} size={20} colorSeed={8} src={a.photoUrl} email={a.email} />
-                <div
-                  className={cn(
-                    "absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-1 ring-surface-1",
-                    SYNC_DOT_COLOR[a.syncStatus] ?? "bg-success",
-                  )}
-                />
-              </div>
-              <span className="min-w-0 flex-1 truncate font-mono text-mono-sm text-text-secondary">
-                {a.email}
-              </span>
-            </button>
+            <AccountNavRow key={a.id} account={a} />
           ))}
         </div>
 

@@ -93,6 +93,11 @@ export function queryMessages(
     candidates = intersect(candidates, store.messagesByContact.get(filter.contactId) ?? new Set());
   }
 
+  // Owning account
+  if (filter.accountId !== undefined) {
+    candidates = intersect(candidates, store.messagesByAccount.get(filter.accountId) ?? new Set());
+  }
+
   // FTS (EP-3) — intersect before resolving Message objects
   if (filter.textQuery && filter.textQuery.trim().length > 0) {
     candidates = intersect(candidates, fts.searchIds(filter.textQuery));

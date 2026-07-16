@@ -301,6 +301,8 @@ export function useVisibleMessages(
     const lbl = localStore.labels.get(folderId);
     if (lbl) {
       base.labelIds = [folderId];
+    } else if (folderId.startsWith("account:")) {
+      base.accountId = folderId.slice(8);
     } else if (localStore.folders.has(folderId)) {
       base.folderId = folderId;
     } else {
@@ -343,6 +345,9 @@ export function useSelectionTitle(): string {
     const lbl = localStore.labels.get(folderId);
     if (lbl) return lbl.name;
     if (folderId.startsWith("tag:")) return `#${folderId.slice(4)}`;
+    if (folderId.startsWith("account:")) {
+      return localStore.accounts.get(folderId.slice(8))?.email ?? "Account";
+    }
     const folder = localStore.folders.get(folderId);
     if (folder) return folder.name;
     return "Mail";
@@ -393,6 +398,8 @@ export function useVisibleMessagesForPanel(
       base.labelIds = [folderId];
     } else if (folderId.startsWith("tag:")) {
       base.tags = [folderId.slice(4)];
+    } else if (folderId.startsWith("account:")) {
+      base.accountId = folderId.slice(8);
     } else if (localStore.folders.has(folderId)) {
       base.folderId = folderId;
     } else {
