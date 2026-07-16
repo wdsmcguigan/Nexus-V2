@@ -390,11 +390,9 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
         </div>
       ) : (
         <ContextMenu items={ctxItems}>
-          <button
-            type="button"
+          <div
             data-list-row
             data-selected={active ? "true" : undefined}
-            onClick={() => setFolder(label.id)}
             data-label-id={label.id}
             style={{ paddingLeft: indentPx + 8 }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDragOver(true); }}
@@ -408,7 +406,6 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
             className={cn(
               "group/row relative flex h-8 w-full items-center gap-2 rounded-sm pr-2 text-left",
               "transition-colors duration-fast ease-out",
-              "focus-visible:outline-none focus-visible:shadow-focus",
               dragOver && "bg-accent/20 ring-1 ring-accent",
               active
                 ? "bg-accent-soft text-text-primary"
@@ -425,32 +422,39 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
-                className="flex size-4 shrink-0 items-center justify-center text-text-tertiary hover:text-text-secondary"
+                className="flex size-4 shrink-0 items-center justify-center rounded-xs text-text-tertiary hover:text-text-secondary focus-visible:outline-none focus-visible:shadow-focus"
                 aria-label={expanded ? "Collapse" : "Expand"}
+                aria-expanded={expanded}
               >
                 {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
               </button>
             ) : (
               <span className="size-4 shrink-0" />
             )}
-            <Tag
-              color={label.color as PanelLink}
-              size="sm"
-              selected={active}
+            <button
+              type="button"
+              onClick={() => setFolder(label.id)}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
             >
-              {displayName}
-            </Tag>
-            <span className="flex-1" />
-            {unread > 0 ? (
-              <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
-                {unread}
-              </span>
-            ) : count > 0 ? (
-              <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
-                {count}
-              </span>
-            ) : null}
-          </button>
+              <Tag
+                color={label.color as PanelLink}
+                size="sm"
+                selected={active}
+              >
+                {displayName}
+              </Tag>
+              <span className="flex-1" />
+              {unread > 0 ? (
+                <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
+                  {unread}
+                </span>
+              ) : count > 0 ? (
+                <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
+                  {count}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </ContextMenu>
       )}
       {expanded && (
@@ -558,11 +562,9 @@ function FolderTreeNode({
         </div>
       ) : (
         <ContextMenu items={ctxItems}>
-          <button
-            type="button"
+          <div
             data-list-row
             data-selected={active ? "true" : undefined}
-            onClick={() => setFolder(folder.id)}
             data-folder-id={folder.id}
             style={{ paddingLeft: indentPx + 8 }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setDragOver(true); }}
@@ -576,7 +578,6 @@ function FolderTreeNode({
             className={cn(
               "group/row relative flex h-8 w-full items-center gap-2 rounded-sm pr-2 text-left",
               "transition-colors duration-fast ease-out",
-              "focus-visible:outline-none focus-visible:shadow-focus",
               dragOver && "bg-accent/20 ring-1 ring-accent",
               active
                 ? "bg-accent-soft text-text-primary"
@@ -596,29 +597,36 @@ function FolderTreeNode({
                   e.stopPropagation();
                   setExpanded((v) => !v);
                 }}
-                className="flex size-4 shrink-0 items-center justify-center text-text-tertiary hover:text-text-secondary"
+                className="flex size-4 shrink-0 items-center justify-center rounded-xs text-text-tertiary hover:text-text-secondary focus-visible:outline-none focus-visible:shadow-focus"
                 aria-label={expanded ? "Collapse" : "Expand"}
+                aria-expanded={expanded}
               >
                 {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
               </button>
             ) : (
               <span className="size-4 shrink-0" />
             )}
-            <Folder
-              size={13}
-              className={cn(active ? "text-accent" : "opacity-dim group-hover/row:opacity-full")}
-            />
-            <span className="min-w-0 flex-1 truncate text-body">{folder.name}</span>
-            {unread > 0 ? (
-              <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
-                {unread}
-              </span>
-            ) : count > 0 ? (
-              <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
-                {count}
-              </span>
-            ) : null}
-          </button>
+            <button
+              type="button"
+              onClick={() => setFolder(folder.id)}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <Folder
+                size={13}
+                className={cn(active ? "text-accent" : "opacity-dim group-hover/row:opacity-full")}
+              />
+              <span className="min-w-0 flex-1 truncate text-body">{folder.name}</span>
+              {unread > 0 ? (
+                <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
+                  {unread}
+                </span>
+              ) : count > 0 ? (
+                <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
+                  {count}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </ContextMenu>
       )}
       {hasChildren && expanded &&

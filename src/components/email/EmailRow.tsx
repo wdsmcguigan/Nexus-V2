@@ -35,6 +35,8 @@ interface EmailRowProps {
   density: Density;
   selected: boolean;
   focused: boolean;
+  /** Roving-tabindex seed — exactly one row per list is Tab-reachable. */
+  tabbable?: boolean;
   ghosted: boolean;
   inSelectionSet: boolean;
   /** Pre-resolved labels for this message (looked up by parent). */
@@ -95,6 +97,7 @@ export const EmailRow = React.memo(function EmailRow({
   density,
   selected,
   focused,
+  tabbable = false,
   ghosted,
   inSelectionSet,
   labels,
@@ -139,7 +142,8 @@ export const EmailRow = React.memo(function EmailRow({
       }}
       onClick={onSelect}
       onMouseEnter={onFocus}
-      tabIndex={focused ? 0 : -1}
+      onFocus={onFocus}
+      tabIndex={focused || tabbable ? 0 : -1}
       className={cn(
         "group/row relative flex w-full items-stretch px-2",
         "border-b border-border-subtle cursor-default outline-none",

@@ -876,6 +876,9 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
               const isSelected = selectedEmailIds.has(msg.id);
               const isSinglySelected = selectedEmailId === msg.id;
               const isFocused = focusedRowId === msg.id;
+              // Roving-tabindex seed: with no cursor yet, the first row is the
+              // Tab entry point — otherwise Tab would skip the entire list.
+              const tabSeedId = focusedRowId ?? selectedEmailId ?? msgList[0]?.id;
               const msgLabels = resolvedLabels.get(msg.id) ?? [];
               const msgStatus = resolvedStatuses.get(msg.id) ?? null;
 
@@ -914,6 +917,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                       showSnippets={showSnippets}
                       selected={isSelected || isSinglySelected}
                       focused={isFocused}
+                      tabbable={msg.id === tabSeedId}
                       ghosted={!isPanelFocused}
                       inSelectionSet={isSelected}
                       labels={msgLabels}
