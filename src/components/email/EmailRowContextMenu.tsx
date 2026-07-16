@@ -62,7 +62,7 @@ const itemCls = cn(
   "text-text-secondary data-[highlighted]:bg-surface-3 data-[highlighted]:text-text-primary",
   "transition-colors duration-fast",
 );
-const destructCls = cn(itemCls, "data-[highlighted]:bg-error/10 data-[highlighted]:text-error");
+const destructCls = cn(itemCls, "data-[highlighted]:bg-danger/10 data-[highlighted]:text-danger");
 const subTriggerCls = cn(itemCls, "data-[state=open]:bg-surface-3");
 const separatorCls = "my-1 h-px bg-border-subtle";
 const labelCls = "px-6 py-0.5 text-overline uppercase text-text-muted";
@@ -174,7 +174,10 @@ export function EmailRowContextMenu({
   function markAllRead()   { forAll((id) => Mut.readMessage(localStore, id)); }
   function markAllUnread() { forAll((id) => Mut.unreadMessage(localStore, id)); }
   function archiveAll()    { forAll((id) => Mut.archiveMessage(localStore, id)); }
-  function deleteAll()     { forAll((id) => Mut.deleteMessage(localStore, id)); }
+  function deleteAll()     { forAll((id) => Mut.trashMessage(localStore, id)); }
+  function untrashAll(ids: string[]) {
+    for (const id of ids) Mut.untrashMessage(localStore, id);
+  }
 
   return (
     <ContextMenu.Root>
@@ -740,12 +743,17 @@ export function EmailRowContextMenu({
           <ContextMenu.Item
             className={destructCls}
             onSelect={() => {
+              const ids = [...effectiveIds];
               if (isMulti) {
                 deleteAll();
-                toast(`Moved ${effectiveIds.length} messages to Trash`);
+                toast(`Moved ${ids.length} messages to Trash`, {
+                  action: { label: "Undo", onClick: () => untrashAll(ids) },
+                });
               } else {
                 onDelete?.();
-                toast("Moved to Trash");
+                toast("Moved to Trash", {
+                  action: { label: "Undo", onClick: () => untrashAll(ids) },
+                });
               }
             }}
           >

@@ -7,7 +7,6 @@ import {
   Forward,
   Archive,
   Trash2,
-  MoreHorizontal,
   MailQuestion,
   MailOpen,
   BellOff,
@@ -191,11 +190,6 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
           </Button>
         </Tooltip>
       )}
-      <Tooltip label="More">
-        <Button variant="ghost" size="sm" iconOnly aria-label="More">
-          <MoreHorizontal />
-        </Button>
-      </Tooltip>
     </>
   );
 
@@ -298,7 +292,7 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
               Archive
             </Button>
             <SnoozePopover messageId={msg.id} variant="inline" />
-            <Button variant="secondary" size="sm" onClick={() => Mut.deleteMessage(localStore, msg.id)}>
+            <Button variant="secondary" size="sm" onClick={() => Mut.trashMessage(localStore, msg.id)}>
               <Trash2 />
               Delete
             </Button>

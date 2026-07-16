@@ -117,20 +117,20 @@ const DATA_ACTION_OPTIONS: {
   destructive: boolean;
 }[] = [
   {
-    value: "delete_messages",
-    label: "Remove messages",
-    description:
-      "Emails are deleted from Nexus. Label structure is kept so reconnecting this account will re-populate your inbox.",
-    icon: Trash2,
-    destructive: true,
-  },
-  {
     value: "keep",
     label: "Keep local copy",
     description:
       "Messages stay in Nexus for offline reading. New mail won't sync until you reconnect.",
     icon: HardDrive,
     destructive: false,
+  },
+  {
+    value: "delete_messages",
+    label: "Remove messages",
+    description:
+      "Emails are deleted from Nexus. Label structure is kept so reconnecting this account will re-populate your inbox.",
+    icon: Trash2,
+    destructive: true,
   },
   {
     value: "delete_all",
@@ -153,7 +153,7 @@ function DisconnectModal({
   onClose: () => void;
   onConfirm: (action: DataAction) => void;
 }) {
-  const [selected, setSelected] = React.useState<DataAction>("delete_messages");
+  const [selected, setSelected] = React.useState<DataAction>("keep");
 
   const chosen = DATA_ACTION_OPTIONS.find((o) => o.value === selected)!;
 
@@ -261,7 +261,7 @@ function AccountRow({ accountId, email }: { accountId: string; email: string }) 
     try {
       await syncGmailNow(accountId);
     } catch (e) {
-      console.warn("sync_gmail_now error:", e);
+      toast.error(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSyncing(false);
     }
@@ -273,7 +273,7 @@ function AccountRow({ accountId, email }: { accountId: string; email: string }) 
     try {
       await disconnectAccount(accountId, action);
     } catch (e) {
-      console.warn("disconnect_account error:", e);
+      toast.error(`Disconnect failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setDisconnecting(false);
     }
@@ -547,7 +547,7 @@ function RelaySection() {
             <div className="mx-4 mb-4 flex items-center gap-2 rounded-sm border border-border-subtle bg-surface-2 px-3 py-2">
               {statusDot === "green" && <Wifi size={14} className="text-success" />}
               {statusDot === "yellow" && <Wifi size={14} className="text-warning" />}
-              {statusDot === "red" && <WifiOff size={14} className="text-error" />}
+              {statusDot === "red" && <WifiOff size={14} className="text-danger" />}
               {!statusDot && <WifiOff size={14} className="text-text-muted" />}
               <span className="text-body text-text-secondary">
                 {!status.configured

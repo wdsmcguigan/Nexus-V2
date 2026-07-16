@@ -13,6 +13,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { useWorkspace } from "@/state/workspace";
+import { refreshAllAccounts } from "@/storage/refresh";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Kbd } from "@/components/ui/Kbd";
@@ -169,8 +170,14 @@ export function WorkspaceChrome({ onShowHistory }: ChromeProps) {
           <Settings />
         </Button>
       </Tooltip>
-      <Tooltip label="Refresh" shortcut="⌘R">
-        <Button variant="ghost" size="sm" iconOnly aria-label="Refresh">
+      <Tooltip label="Refresh">
+        <Button
+          variant="ghost"
+          size="sm"
+          iconOnly
+          aria-label="Refresh"
+          onClick={() => void refreshAllAccounts()}
+        >
           <RefreshCw />
         </Button>
       </Tooltip>

@@ -108,7 +108,7 @@ function OptionRow({
           "placeholder:text-text-muted focus:bg-surface-2 focus:px-1",
         )}
       />
-      <button type="button" onClick={onDelete} className="shrink-0 text-text-muted hover:text-error">
+      <button type="button" onClick={onDelete} className="shrink-0 text-text-muted hover:text-danger">
         <Trash2 size={12} />
       </button>
     </div>
@@ -272,7 +272,7 @@ function FieldEditor({
               deleteCustomField(def.id);
             }
           }}
-          className="shrink-0 text-text-muted hover:text-error"
+          className="shrink-0 text-text-muted hover:text-danger"
         >
           <Trash2 size={14} />
         </button>

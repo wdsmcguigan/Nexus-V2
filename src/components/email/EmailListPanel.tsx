@@ -8,7 +8,6 @@ import {
   Table2,
   RefreshCw,
   Settings2,
-  PanelRightClose,
   Search,
   X,
   Link,
@@ -32,6 +31,8 @@ import { KanbanView } from "@/components/views/KanbanView";
 import { TableView } from "@/components/views/TableView";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { toast } from "sonner";
+import { refreshAllAccounts } from "@/storage/refresh";
 import { EmailRow } from "./EmailRow";
 import { EmailRowContextMenu } from "./EmailRowContextMenu";
 import { LabelPickerDialog } from "@/components/email/LabelPickerPopover";
@@ -376,12 +377,17 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
             Mut.archiveMessage(localStore, activeMsg.id);
             advanceAfterAction();
             break;
-          case "delete":
+          case "delete": {
             if (!activeMsg) return;
             e.preventDefault();
-            Mut.deleteMessage(localStore, activeMsg.id);
+            const trashedId = activeMsg.id;
+            Mut.trashMessage(localStore, trashedId);
+            toast("Moved to Trash", {
+              action: { label: "Undo", onClick: () => Mut.untrashMessage(localStore, trashedId) },
+            });
             advanceAfterAction();
             break;
+          }
           case "markRead":
             if (!activeMsg) return;
             e.preventDefault();
@@ -605,14 +611,15 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
               <Settings2 />
             </Button>
           </Tooltip>
-          <Tooltip label="Refresh" shortcut="⌘R">
-            <Button variant="ghost" size="sm" iconOnly aria-label="Refresh">
+          <Tooltip label="Refresh">
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label="Refresh"
+              onClick={() => void refreshAllAccounts()}
+            >
               <RefreshCw />
-            </Button>
-          </Tooltip>
-          <Tooltip label="Collapse panel">
-            <Button variant="ghost" size="sm" iconOnly aria-label="Collapse">
-              <PanelRightClose />
             </Button>
           </Tooltip>
           <Tooltip label={isDetached ? "Re-attach to navigation" : "Detach — independent filter"}>
@@ -891,7 +898,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                       if (next) openEmail(next.id);
                     }}
                     onDelete={() => {
-                      Mut.deleteMessage(localStore, msg.id);
+                      Mut.trashMessage(localStore, msg.id);
                       const i = msgList.findIndex((m) => m.id === msg.id);
                       const next = msgList[i + 1] ?? msgList[i - 1];
                       if (next) openEmail(next.id);
@@ -1018,8 +1025,29 @@ function BulkActionBar({
     onClear();
   }
 
+  // Deleting >10 messages arms a two-step confirm on the button itself
+  // (click once → "Delete N?", click again → execute). Disarms after 4s.
+  const [deleteArmed, setDeleteArmed] = React.useState(false);
+  const disarmTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => () => { if (disarmTimer.current) clearTimeout(disarmTimer.current); }, []);
+
   function deleteAll() {
-    for (const id of selectedIds) Mut.deleteMessage(localStore, id);
+    if (count > 10 && !deleteArmed) {
+      setDeleteArmed(true);
+      if (disarmTimer.current) clearTimeout(disarmTimer.current);
+      disarmTimer.current = setTimeout(() => setDeleteArmed(false), 4000);
+      return;
+    }
+    if (disarmTimer.current) clearTimeout(disarmTimer.current);
+    setDeleteArmed(false);
+    const ids = [...selectedIds];
+    for (const id of ids) Mut.trashMessage(localStore, id);
+    toast(`Moved ${ids.length} ${ids.length === 1 ? "message" : "messages"} to Trash`, {
+      action: {
+        label: "Undo",
+        onClick: () => { for (const id of ids) Mut.untrashMessage(localStore, id); },
+      },
+    });
     onClear();
   }
 
@@ -1062,14 +1090,19 @@ function BulkActionBar({
         </button>
       </Tooltip>
 
-      <Tooltip label="Delete all (#)">
+      <Tooltip label={deleteArmed ? "Click again to confirm" : "Delete all (#)"}>
         <button
           type="button"
           onClick={deleteAll}
-          className="flex items-center gap-1.5 rounded-xs px-2 py-1 text-caption text-text-secondary hover:bg-surface-4 hover:text-error"
+          className={cn(
+            "flex items-center gap-1.5 rounded-xs px-2 py-1 text-caption",
+            deleteArmed
+              ? "bg-danger/10 text-danger"
+              : "text-text-secondary hover:bg-surface-4 hover:text-danger",
+          )}
         >
           <Trash2 size={13} />
-          Delete
+          {deleteArmed ? `Delete ${count}?` : "Delete"}
         </button>
       </Tooltip>
 
