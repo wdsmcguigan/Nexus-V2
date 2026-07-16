@@ -7,9 +7,24 @@
 @tailwind components;
 @tailwind utilities;
 
+@layer base {
+  /* App-shell invariant: the window itself never scrolls. Every scroll
+   * surface is an internal panel (nx-scroll containers, dockview panes).
+   * Without this, anything that pokes past the viewport — a focus scroll,
+   * a popover near an edge, a toast — makes the OS draw a window-level
+   * scrollbar and shifts the whole chrome. */
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+}
+
 @layer components {
   .input-base {
-    @apply w-full px-3 py-2 rounded-lg bg-neutral-800 border border-neutral-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-neutral-500;
+    @apply w-full px-3 py-2 rounded-lg bg-neutral-800 border border-neutral-700 text-sm text-white focus:outline-none focus:ring-2 focus:ring-blue-500 placeholder:text-neutral-400;
   }
   .btn-primary {
     @apply flex items-center justify-center gap-2 w-full px-5 py-2.5 rounded-lg bg-blue-600 hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed text-white text-sm font-medium transition-colors;
