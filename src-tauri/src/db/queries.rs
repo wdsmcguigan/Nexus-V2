@@ -2289,6 +2289,25 @@ impl VaultDb {
     }
 
     /// Return all Gmail accounts as (account_id, vault_id) pairs.
+    /// All accounts for a given provider: (id, vault_id, settings_json).
+    /// Used by the background poller to enumerate non-Gmail accounts.
+    pub fn accounts_by_provider(
+        &self,
+        provider: &str,
+    ) -> Result<Vec<(String, String, Option<String>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, vault_id, settings_json FROM accounts WHERE provider = ?1",
+        )?;
+        let rows = stmt.query_map(params![provider], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?;
+        rows.map(|r| r.context("loading account row by provider")).collect()
+    }
+
     pub fn all_gmail_accounts(&self) -> Result<Vec<(String, String)>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, vault_id FROM accounts WHERE provider = 'gmail'",

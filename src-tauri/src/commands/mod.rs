@@ -1137,13 +1137,16 @@ async fn init_vault_inner(state: &AppState, vault_path: &str) -> Result<String> 
 async fn init_vault_inner_with_app(state: &AppState, vault_path: &str, app: &tauri::AppHandle) -> Result<String> {
     let vault_id = init_vault_inner(state, vault_path).await?;
 
-    // Start 60s inbound poller if Gmail credentials are configured.
-    if let (Ok(client_id), Ok(client_secret)) = (
+    // Start the 60s inbound poller. Gmail accounts sync only when OAuth
+    // credentials are configured; JMAP accounts poll regardless.
+    let gmail_creds = match (
         std::env::var("NEXUS_GMAIL_CLIENT_ID"),
         std::env::var("NEXUS_GMAIL_CLIENT_SECRET"),
     ) {
-        start_inbox_poller(vault_path.to_string(), app.clone(), client_id, client_secret);
-    }
+        (Ok(id), Ok(secret)) => Some((id, secret)),
+        _ => None,
+    };
+    start_inbox_poller(vault_path.to_string(), app.clone(), gmail_creds);
 
     // Start relay sync loop if configured.
     let relay_arc = Arc::clone(&state.relay);
@@ -1264,12 +1267,13 @@ pub fn maybe_start_drainer(vault_path: &str) {
 }
 
 /// Start a background 60-second polling loop that incrementally syncs all
-/// connected Gmail accounts and emits `vault:hydrate-needed` when new mail arrives.
+/// connected Gmail + JMAP accounts and emits `vault:hydrate-needed` when new
+/// mail arrives. Gmail accounts are skipped when `gmail_creds` is None
+/// (no OAuth client configured); JMAP needs no app-level credentials.
 pub fn start_inbox_poller(
     vault_path: String,
     app: tauri::AppHandle,
-    client_id: String,
-    client_secret: String,
+    gmail_creds: Option<(String, String)>,
 ) {
     tokio::spawn(async move {
         let mut backoff = crate::gmail::backoff::SyncBackoff::new();
@@ -1285,7 +1289,7 @@ pub fn start_inbox_poller(
                 continue;
             }
 
-            match poll_all_accounts(&vault_path, &app, &client_id, &client_secret).await {
+            match poll_all_accounts(&vault_path, &app, gmail_creds.as_ref()).await {
                 Ok(()) => {
                     backoff.record_success();
                     tokio::time::sleep(std::time::Duration::from_secs(60)).await;
@@ -1305,25 +1309,30 @@ pub fn start_inbox_poller(
 async fn poll_all_accounts(
     vault_path: &str,
     app: &tauri::AppHandle,
-    client_id: &str,
-    client_secret: &str,
+    gmail_creds: Option<&(String, String)>,
 ) -> Result<()> {
     let db_path = std::path::Path::new(vault_path)
         .join("nexus.db")
         .to_string_lossy()
         .into_owned();
 
-    // Load all Gmail accounts synchronously — DB not held across await.
-    let accounts: Vec<(String, String)> = {
+    // Load account lists synchronously — DB not held across await.
+    let (accounts, jmap_accounts): (Vec<(String, String)>, Vec<(String, String, Option<String>)>) = {
         let db = crate::db::VaultDb::open(&db_path, "nexus")?;
-        db.all_gmail_accounts()?
+        (
+            if gmail_creds.is_some() { db.all_gmail_accounts()? } else { Vec::new() },
+            db.accounts_by_provider("jmap")?,
+        )
     };
 
-    if accounts.is_empty() {
+    if accounts.is_empty() && jmap_accounts.is_empty() {
         return Ok(());
     }
 
     let mut new_count: u32 = 0;
+    let (client_id, client_secret) = gmail_creds
+        .map(|(id, secret)| (id.as_str(), secret.as_str()))
+        .unwrap_or(("", ""));
 
     for (account_id, vault_id) in accounts {
         // Refresh token (async — no DB reference held).
@@ -1358,6 +1367,30 @@ async fn poll_all_accounts(
                 new_count += stats.inserted;
             }
             Err(e) => log::warn!("Incremental sync failed for {account_id}: {e}"),
+        }
+    }
+
+    // JMAP accounts poll on the same tick — no app-level credentials needed.
+    for (account_id, vault_id, settings_json) in jmap_accounts {
+        let Some(settings) = settings_json else {
+            log::warn!("JMAP account {account_id} has no settings_json — skipping poll");
+            continue;
+        };
+        match crate::commands::providers::jmap_sync_account(
+            &db_path,
+            &vault_id,
+            &account_id,
+            &settings,
+        )
+        .await
+        {
+            Ok((fetched, updated)) => {
+                if fetched > 0 || updated > 0 {
+                    log::info!("JMAP poll: {fetched} new, {updated} updated for {account_id}");
+                }
+                new_count += fetched;
+            }
+            Err(e) => log::warn!("JMAP poll failed for {account_id}: {e}"),
         }
     }
 

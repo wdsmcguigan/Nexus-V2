@@ -343,72 +343,9 @@ pub async fn sync_account_now(
             })
         }
         "jmap" => {
-            use crate::providers::jmap::{JmapConfig, JmapProvider};
-            use crate::providers::MailProvider;
             let settings = settings_json.ok_or("No JMAP settings found")?;
-            let settings: serde_json::Value =
-                serde_json::from_str(&settings).map_err(|e| e.to_string())?;
-
-            let encrypted_token = {
-                let db_guard = state.db.lock().map_err(|_| "vault lock poisoned".to_string())?;
-                let db = db_guard.as_ref().ok_or_else(|| "DB not open".to_string())?;
-                db.get_access_token(&account_id)
-                    .map_err(|e| e.to_string())?
-                    .unwrap_or_default()
-            };
-            let token = decrypt_credential_for_account(&db_path, &vault_id, &encrypted_token)
-                .map_err(|e| e.to_string())?;
-
-            let jmap_cfg = &settings["jmap"];
-            let config = JmapConfig {
-                session_url: jmap_cfg["sessionUrl"].as_str().unwrap_or("").to_string(),
-                token,
-                account_id: jmap_cfg["primaryAccountId"].as_str().unwrap_or("").to_string(),
-                api_url: jmap_cfg["apiUrl"].as_str().unwrap_or("").to_string(),
-            };
-            let provider_obj =
-                JmapProvider::new(account_id.clone(), vault_id.clone(), config);
-
-            let cursor_str: Option<String> = {
-                let db_guard = state.db.lock().map_err(|_| "vault lock poisoned".to_string())?;
-                let db = db_guard.as_ref().ok_or_else(|| "DB not open".to_string())?;
-                db.get_sync_cursor(&account_id).ok().flatten()
-            };
-
-            let (count_fetched, count_updated) = if let Some(cursor) = cursor_str {
-                match provider_obj.fetch_incremental(&cursor).await.map_err(|e| e.to_string())? {
-                    Some(result) => {
-                        let new_count = result.new_messages.len() as u32;
-                        let upd_count = result.label_additions.len() as u32;
-                        if let Ok(db) = crate::db::VaultDb::open(&db_path, "nexus") {
-                            let _ = db.conn.execute_batch("BEGIN IMMEDIATE");
-                            for msg in &result.new_messages {
-                                let _ = db.upsert_message_from_gmail(&vault_id, msg);
-                            }
-                            let _ = db.conn.execute_batch("COMMIT");
-                            let _ = db.update_sync_cursor(&account_id, &result.new_cursor);
-                        }
-                        (new_count, upd_count)
-                    }
-                    None => (0, 0),
-                }
-            } else {
-                let (_, messages, cursor) =
-                    provider_obj.fetch_initial().await.map_err(|e| e.to_string())?;
-                let n = messages.len() as u32;
-                if let Ok(db) = crate::db::VaultDb::open(&db_path, "nexus") {
-                    let _ = db.conn.execute_batch("BEGIN IMMEDIATE");
-                    for msg in &messages {
-                        let _ = db.upsert_message_from_gmail(&vault_id, msg);
-                    }
-                    let _ = db.conn.execute_batch("COMMIT");
-                    if let Some(c) = cursor {
-                        let _ = db.update_sync_cursor(&account_id, &c);
-                    }
-                }
-                (n, 0)
-            };
-
+            let (count_fetched, count_updated) =
+                jmap_sync_account(&db_path, &vault_id, &account_id, &settings).await?;
             let _ = app.emit("vault:hydrate-needed", ());
             Ok(SyncStats {
                 fetched: count_fetched,
@@ -417,6 +354,85 @@ pub async fn sync_account_now(
             })
         }
         p => Err(format!("Unknown provider: {p}")),
+    }
+}
+
+/// Sync one JMAP account (incremental when a cursor exists, initial
+/// otherwise) and return (fetched, updated) counts. State-free — reads
+/// everything from fresh DB connections so the background poller can call
+/// it without holding `AppState` (VaultDb is not Send across awaits).
+/// Does NOT emit `vault:hydrate-needed`; callers decide when to hydrate.
+pub(crate) async fn jmap_sync_account(
+    db_path: &str,
+    vault_id: &str,
+    account_id: &str,
+    settings_json: &str,
+) -> std::result::Result<(u32, u32), String> {
+    use crate::providers::jmap::{JmapConfig, JmapProvider};
+    use crate::providers::MailProvider;
+
+    let settings: serde_json::Value =
+        serde_json::from_str(settings_json).map_err(|e| e.to_string())?;
+
+    // Gather everything from the DB before any await point.
+    let (encrypted_token, cursor_str): (String, Option<String>) = {
+        let db = crate::db::VaultDb::open(db_path, "nexus").map_err(|e| e.to_string())?;
+        let token = db
+            .get_access_token(account_id)
+            .map_err(|e| e.to_string())?
+            .unwrap_or_default();
+        let cursor = db.get_sync_cursor(account_id).ok().flatten();
+        (token, cursor)
+    };
+    let token = decrypt_credential_for_account(db_path, vault_id, &encrypted_token)
+        .map_err(|e| e.to_string())?;
+
+    let jmap_cfg = &settings["jmap"];
+    let config = JmapConfig {
+        session_url: jmap_cfg["sessionUrl"].as_str().unwrap_or("").to_string(),
+        token,
+        account_id: jmap_cfg["primaryAccountId"].as_str().unwrap_or("").to_string(),
+        api_url: jmap_cfg["apiUrl"].as_str().unwrap_or("").to_string(),
+    };
+    let provider_obj =
+        JmapProvider::new(account_id.to_string(), vault_id.to_string(), config);
+
+    if let Some(cursor) = cursor_str {
+        match provider_obj
+            .fetch_incremental(&cursor)
+            .await
+            .map_err(|e| e.to_string())?
+        {
+            Some(result) => {
+                let new_count = result.new_messages.len() as u32;
+                let upd_count = result.label_additions.len() as u32;
+                if let Ok(db) = crate::db::VaultDb::open(db_path, "nexus") {
+                    let _ = db.conn.execute_batch("BEGIN IMMEDIATE");
+                    for msg in &result.new_messages {
+                        let _ = db.upsert_message_from_gmail(vault_id, msg);
+                    }
+                    let _ = db.conn.execute_batch("COMMIT");
+                    let _ = db.update_sync_cursor(account_id, &result.new_cursor);
+                }
+                Ok((new_count, upd_count))
+            }
+            None => Ok((0, 0)),
+        }
+    } else {
+        let (_, messages, cursor) =
+            provider_obj.fetch_initial().await.map_err(|e| e.to_string())?;
+        let n = messages.len() as u32;
+        if let Ok(db) = crate::db::VaultDb::open(db_path, "nexus") {
+            let _ = db.conn.execute_batch("BEGIN IMMEDIATE");
+            for msg in &messages {
+                let _ = db.upsert_message_from_gmail(vault_id, msg);
+            }
+            let _ = db.conn.execute_batch("COMMIT");
+            if let Some(c) = cursor {
+                let _ = db.update_sync_cursor(account_id, &c);
+            }
+        }
+        Ok((n, 0))
     }
 }
 
