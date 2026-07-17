@@ -368,6 +368,9 @@ export interface Message {
     messageId?: string;
   };
 
+  /** ACC — owning account (messages.provider_account_id). Null for local-only drafts. */
+  accountId?: string | null;
+
   // ── Metadata axes ──────────────────────────────────────────────
   /** LBL — many. */
   labelIds: string[];
@@ -687,6 +690,8 @@ export interface MetadataFilter {
   textQuery?: string;
   /** Filter to messages where this contact appears in from/to/cc (uses messagesByContact index). */
   contactId?: string;
+  /** Filter to messages owned by this account (uses messagesByAccount index). */
+  accountId?: string;
 
   // ── Sort / group ───────────────────────────────────────────────
   sortBy?: "receivedAt" | "priority" | "status" | "sender";

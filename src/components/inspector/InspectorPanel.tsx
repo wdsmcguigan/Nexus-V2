@@ -7,7 +7,6 @@ import {
   Forward,
   Archive,
   Trash2,
-  MoreHorizontal,
   MailQuestion,
   MailOpen,
   BellOff,
@@ -17,7 +16,7 @@ import {
   ChevronRight,
   Building2,
 } from "lucide-react";
-import { Panel } from "@/components/panel/Panel";
+import { Panel, PanelCollapseButton } from "@/components/panel/Panel";
 import { PanelHeader } from "@/components/panel/PanelHeader";
 import { PanelEmpty } from "@/components/panel/PanelEmpty";
 import { Button } from "@/components/ui/Button";
@@ -174,8 +173,11 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
 
   // Per-viewer inspector panels don't show the global pin toggle — the
   // associated viewer already has its own pin button.
+  const effectivePanelId = panelId ?? "inspector";
+
   const headerActions = (
     <>
+      <PanelCollapseButton panelId={effectivePanelId} />
       {!associatedViewerId && (
         <Tooltip label={pinned ? "Unpin inspector" : "Pin inspector to current"} shortcut="P">
           <Button
@@ -191,21 +193,15 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
           </Button>
         </Tooltip>
       )}
-      <Tooltip label="More">
-        <Button variant="ghost" size="sm" iconOnly aria-label="More">
-          <MoreHorizontal />
-        </Button>
-      </Tooltip>
     </>
   );
-
-  const effectivePanelId = panelId ?? "inspector";
 
   if (!msg) {
     return (
       <Panel
         panelId={effectivePanelId}
         type="inspector"
+        collapsible
         header={<PanelHeader title="Inspector" actions={headerActions} />}
         data-pinned={pinned}
       >
@@ -224,6 +220,7 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
     <Panel
       panelId={effectivePanelId}
       type="inspector"
+      collapsible
       header={
         <PanelHeader
           title={pinned ? "Inspector (pinned)" : "Inspector"}
@@ -298,7 +295,7 @@ export function InspectorPanel({ panelId }: { panelId?: string }) {
               Archive
             </Button>
             <SnoozePopover messageId={msg.id} variant="inline" />
-            <Button variant="secondary" size="sm" onClick={() => Mut.deleteMessage(localStore, msg.id)}>
+            <Button variant="secondary" size="sm" onClick={() => Mut.trashMessage(localStore, msg.id)}>
               <Trash2 />
               Delete
             </Button>

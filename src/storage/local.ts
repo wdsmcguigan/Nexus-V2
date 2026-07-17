@@ -124,6 +124,9 @@ export class LocalStore {
   /** (folder_id → Set<message_id>) */
   messagesByFolder = new Map<string, Set<string>>();
 
+  /** (account_id → Set<message_id>) */
+  messagesByAccount = new Map<string, Set<string>>();
+
   /** (status_id → Set<message_id>) */
   messagesByStatus = new Map<string, Set<string>>();
 
@@ -168,6 +171,7 @@ export class LocalStore {
     this.labelsByMessage.clear();
     this.messagesByTag.clear();
     this.messagesByFolder.clear();
+    this.messagesByAccount.clear();
     this.messagesByStatus.clear();
     this.messagesByPriority.clear();
     this.messagesByThread.clear();
@@ -302,6 +306,11 @@ export class LocalStore {
     // folder index
     this._setAdd(this.messagesByFolder, msg.folderId, msg.id);
 
+    // account index
+    if (msg.accountId) {
+      this._setAdd(this.messagesByAccount, msg.accountId, msg.id);
+    }
+
     // label index (m:n)
     const msgLabels = new Set(msg.labelIds);
     this.labelsByMessage.set(msg.id, msgLabels);
@@ -339,6 +348,10 @@ export class LocalStore {
     this.messages.delete(msg.id);
 
     this._setRemove(this.messagesByFolder, msg.folderId, msg.id);
+
+    if (msg.accountId) {
+      this._setRemove(this.messagesByAccount, msg.accountId, msg.id);
+    }
 
     const msgLabels = this.labelsByMessage.get(msg.id) ?? new Set();
     for (const lid of msgLabels) {

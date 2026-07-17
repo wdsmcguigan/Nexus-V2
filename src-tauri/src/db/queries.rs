@@ -34,6 +34,36 @@ pub struct HydratePayload {
 }
 
 impl VaultDb {
+    /// Load the namespaced (module) slice of the mutation log for hydration.
+    /// Module projections (notes, tasks, timekit, …) are rebuilt on the
+    /// frontend by replaying these after every hydrate — without them, all
+    /// module data silently vanishes on the next sync tick. Namespaced kinds
+    /// contain "/" (e.g. `org.nexus.notes/CREATE_NOTE`); core kinds never do,
+    /// which keeps this from dragging the full multi-thousand-row log across
+    /// IPC. Ordered by lamport so replay preserves causality.
+    fn load_module_mutations(&self, vault_id: &str) -> Result<Vec<JsonValue>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, device_id, ts, lamport, kind, payload_json FROM mutations
+             WHERE vault_id = ?1 AND kind LIKE '%/%'
+             ORDER BY lamport ASC, ts ASC",
+        )?;
+        let rows = stmt.query_map(params![vault_id], |r| {
+            let payload_str: String = r.get(5)?;
+            Ok(serde_json::json!({
+                "id": r.get::<_, String>(0)?,
+                "vaultId": vault_id,
+                "deviceId": r.get::<_, String>(1)?,
+                "ts": r.get::<_, i64>(2)?,
+                "lamport": r.get::<_, i64>(3)?,
+                "kind": r.get::<_, String>(4)?,
+                "payload": serde_json::from_str::<JsonValue>(&payload_str)
+                    .unwrap_or(JsonValue::Null),
+            }))
+        })?;
+        rows.map(|r| r.context("loading module mutation row"))
+            .collect()
+    }
+
     /// Build the full hydration payload from SQLite.
     pub fn build_hydrate_payload(&self, vault_id: &str) -> Result<HydratePayload> {
         Ok(HydratePayload {
@@ -45,7 +75,7 @@ impl VaultDb {
             custom_field_defs: self.load_custom_field_defs(vault_id)?,
             messages: self.load_messages(vault_id)?,
             tag_usage: self.load_tag_usage(vault_id)?,
-            mutations: vec![],
+            mutations: self.load_module_mutations(vault_id)?,
             contacts: self.load_contacts(vault_id)?,
             contact_groups: self.load_contact_groups(vault_id)?,
             saved_views: self.load_saved_views(vault_id)?,
@@ -299,7 +329,7 @@ impl VaultDb {
                     from_addr_json, to_addrs_json, cc_addrs_json, bcc_addrs_json,
                     attachment_refs_json, custom_fields_json,
                     flags_read, flags_answered, flags_draft, flags_flagged,
-                    ical_data
+                    ical_data, provider_account_id
              FROM messages WHERE vault_id = ?1
              ORDER BY received_at DESC LIMIT 2000",
         )?;
@@ -349,6 +379,7 @@ impl VaultDb {
                     "flagged": r.get::<_, bool>(23)?
                 },
                 "icalData": r.get::<_, Option<String>>(24)?,
+                "accountId": r.get::<_, Option<String>>(25)?,
                 "labelIds": [],
                 "tags": []
             });
@@ -415,7 +446,8 @@ impl VaultDb {
                     m.status_id, m.priority, m.star, m.pinned, m.muted, m.notes, m.flag_json,
                     m.from_addr_json, m.to_addrs_json, m.cc_addrs_json, m.bcc_addrs_json,
                     m.attachment_refs_json, m.custom_fields_json,
-                    m.flags_read, m.flags_answered, m.flags_draft, m.flags_flagged
+                    m.flags_read, m.flags_answered, m.flags_draft, m.flags_flagged,
+                    m.provider_account_id
              FROM messages m
              INNER JOIN message_labels ml ON ml.message_id = m.id
              WHERE m.vault_id = ?1 AND ml.label_id = ?2
@@ -466,6 +498,7 @@ impl VaultDb {
                     "draft": r.get::<_, bool>(22)?,
                     "flagged": r.get::<_, bool>(23)?
                 },
+                "accountId": r.get::<_, Option<String>>(24)?,
                 "labelIds": [],
                 "tags": []
             });
@@ -2286,6 +2319,25 @@ impl VaultDb {
     }
 
     /// Return all Gmail accounts as (account_id, vault_id) pairs.
+    /// All accounts for a given provider: (id, vault_id, settings_json).
+    /// Used by the background poller to enumerate non-Gmail accounts.
+    pub fn accounts_by_provider(
+        &self,
+        provider: &str,
+    ) -> Result<Vec<(String, String, Option<String>)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, vault_id, settings_json FROM accounts WHERE provider = ?1",
+        )?;
+        let rows = stmt.query_map(params![provider], |r| {
+            Ok((
+                r.get::<_, String>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, Option<String>>(2)?,
+            ))
+        })?;
+        rows.map(|r| r.context("loading account row by provider")).collect()
+    }
+
     pub fn all_gmail_accounts(&self) -> Result<Vec<(String, String)>> {
         let mut stmt = self.conn.prepare(
             "SELECT id, vault_id FROM accounts WHERE provider = 'gmail'",

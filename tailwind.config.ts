@@ -144,9 +144,9 @@ const config = {
       },
 
       opacity: {
-        "dim-strong": "0.45",
-        dim: "0.60",
-        "dim-soft": "0.80",
+        "dim-strong": "var(--opacity-dim-strong)",
+        dim: "var(--opacity-dim)",
+        "dim-soft": "var(--opacity-dim-soft)",
         full: "1.00",
         disabled: "0.40",
         skeleton: "0.06",

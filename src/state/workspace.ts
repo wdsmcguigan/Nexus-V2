@@ -223,6 +223,11 @@ interface WorkspaceState {
   pinViewerToEmail: (panelId: string, emailId: string) => void;
   unpinViewer: (panelId: string) => void;
 
+  // Collapsed panels — panelId → remembered expanded width (px). A panel in
+  // this map renders as an icon rail; toggling restores the saved width.
+  collapsedPanels: Record<string, number>;
+  togglePanelCollapsed: (panelId: string) => void;
+
   // Per-list panel state (when detached, list has its own filter independent of global)
   listPanelState: Record<string, ListPanelLocalState | null>;
   detachListPanel: (panelId: string) => void;
@@ -274,8 +279,6 @@ interface WorkspaceState {
   setSyncProgress: (progress: { fetched: number; total: number; accountId: string } | null) => void;
 
   // HUD strip
-  hudExpanded: boolean;
-  toggleHud: () => void;
 
   // ── EP-0 mutation actions (all route through WF-OUTBOUND-MUTATION) ──────────
 
@@ -362,6 +365,51 @@ interface WorkspaceState {
 
 const DENSITIES: Density[] = ["compact", "comfortable", "cozy"];
 
+/** Width of a collapsed panel's icon rail (px). */
+export const PANEL_RAIL_WIDTH = 36;
+
+/** minimumWidth each core panel was created with (buildDefaultLayout) —
+ *  restored when a collapsed panel expands. Module panels default to 200. */
+const PANEL_EXPANDED_MIN_WIDTH: Record<string, number> = {
+  nav: 180,
+  list: 280,
+  viewer: 300,
+  inspector: 200,
+};
+
+/** dockview 1.17 derives a docked group's width bounds from its ACTIVE
+ *  PANEL's minimum/maximumWidth getters (DockviewGroupPanel), ignoring
+ *  group setConstraints — and panels expose no public setter after
+ *  creation. Collapse therefore writes the panel's private fields; these
+ *  are exactly what toJSON serializes, so the bounds persist with the
+ *  layout. Pinned to dockview@1.17.2 — revisit on upgrade. */
+function setPanelWidthBounds(
+  panel: { _minimumWidth?: number; _maximumWidth?: number },
+  min: number,
+  max: number | undefined,
+): void {
+  panel._minimumWidth = min;
+  panel._maximumWidth = max;
+}
+
+/** Re-pin rail bounds on collapsed panels after a dockview fromJSON —
+ *  belt-and-braces for layouts serialized before bounds persisted. */
+export function applyCollapsedConstraints(
+  api: DockviewApi,
+  collapsed: Record<string, number>,
+): void {
+  for (const panelId of Object.keys(collapsed)) {
+    const panel = api.getPanel(panelId);
+    if (panel) {
+      setPanelWidthBounds(
+        panel as unknown as { _minimumWidth?: number; _maximumWidth?: number },
+        PANEL_RAIL_WIDTH,
+        PANEL_RAIL_WIDTH,
+      );
+    }
+  }
+}
+
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   // ── Workspace management ───────────────────────────────────────────────────
 
@@ -382,6 +430,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       dockviewLayout: layout,
       detachedWindows: Object.values(s.detachedWindows),
       viewerPinState: s.viewerPinState,
+      collapsedPanels: s.collapsedPanels,
       listPanelState: s.listPanelState,
       selectedFolderId: s.selectedFolderId,
       activeFilter: s.activeFilter,
@@ -422,6 +471,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       dockviewLayout:
         mode === "clone" ? (api ? api.toJSON() : (base?.dockviewLayout ?? null)) : null,
       viewerPinState: mode === "clone" ? { ...s.viewerPinState } : {},
+      collapsedPanels: mode === "clone" ? { ...s.collapsedPanels } : {},
       listPanelState: mode === "clone" ? { ...s.listPanelState } : {},
       selectedFolderId: mode === "clone" ? s.selectedFolderId : "inbox",
       activeFilter: mode === "clone" ? { ...s.activeFilter } : {},
@@ -464,6 +514,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         api.fromJSON(layout as any);
       }
+      applyCollapsedConstraints(api, ws.collapsedPanels ?? {});
     }
 
     document.documentElement.classList.toggle("dark", ws.theme === "dark");
@@ -471,6 +522,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     set({
       activeWorkspaceId: id,
       viewerPinState: ws.viewerPinState,
+      collapsedPanels: ws.collapsedPanels ?? {},
       listPanelState: ws.listPanelState as Record<string, ListPanelLocalState | null>,
       selectedFolderId: ws.selectedFolderId,
       activeFilter: ws.activeFilter,
@@ -837,13 +889,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (existing) {
       existing.api.setActive();
     } else {
-      api.addPanel({
+      const panel = api.addPanel({
         id: "settings",
         component: "settings",
         title: "Settings",
         minimumWidth: 420,
-        position: { direction: "right" },
+        minimumHeight: 220,
+        position: { direction: "below" },
       });
+      panel.api.setSize({ height: 380 });
     }
   },
 
@@ -887,6 +941,31 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       set({ inspectorPinned: false, pinnedEmailId: null });
     } else {
       set({ inspectorPinned: true, pinnedEmailId: selectedEmailId });
+    }
+  },
+
+  // ── Panel collapse (icon rail) ─────────────────────────────────────────────
+
+  collapsedPanels: _activeWs.collapsedPanels ?? {},
+  togglePanelCollapsed: (panelId) => {
+    const api = getDockviewApi();
+    const panel = api?.getPanel(panelId);
+    if (!panel) return;
+    const groupApi = panel.group.api;
+    const bounds = panel as unknown as { _minimumWidth?: number; _maximumWidth?: number };
+    const saved = get().collapsedPanels[panelId];
+    if (saved !== undefined) {
+      setPanelWidthBounds(bounds, PANEL_EXPANDED_MIN_WIDTH[panelId] ?? 200, undefined);
+      groupApi.setSize({ width: saved });
+      set((s) => {
+        const { [panelId]: _removed, ...rest } = s.collapsedPanels;
+        return { collapsedPanels: rest };
+      });
+    } else {
+      const width = groupApi.width;
+      setPanelWidthBounds(bounds, PANEL_RAIL_WIDTH, PANEL_RAIL_WIDTH);
+      groupApi.setSize({ width: PANEL_RAIL_WIDTH });
+      set((s) => ({ collapsedPanels: { ...s.collapsedPanels, [panelId]: width } }));
     }
   },
 
@@ -1028,8 +1107,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   // ── HUD strip ─────────────────────────────────────────────────────────────
 
-  hudExpanded: false,
-  toggleHud: () => set({ hudExpanded: !get().hudExpanded }),
 
   // ── EP-0 mutation actions ────────────────────────────────────────────────────
 

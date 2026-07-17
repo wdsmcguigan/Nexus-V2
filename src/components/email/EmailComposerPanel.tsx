@@ -1186,7 +1186,7 @@ export function EmailComposerPanel() {
             <Button
               variant="ghost"
               size="md"
-              className="text-error hover:bg-error/10 hover:text-error"
+              className="text-danger hover:bg-danger/10 hover:text-danger"
               onClick={() => { clearDraft(_draftKey); setDiscardOpen(false); setComposerOpen(false); }}
             >
               Discard

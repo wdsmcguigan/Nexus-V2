@@ -1209,6 +1209,16 @@ export const unarchiveMessage = (s: LocalStore, messageId: string) => {
 };
 export const trashMessage = (s: LocalStore, messageId: string) =>
   recordMutation("TRASH", { messageId }, s);
+export const untrashMessage = (s: LocalStore, messageId: string) => {
+  const msg = s.messages.get(messageId);
+  if (!msg) return;
+  const inboxId = _systemLabelId(s, "inbox");
+  const trashId = _systemLabelId(s, "trash");
+  if (inboxId && !msg.labelIds.includes(inboxId))
+    recordMutation("ADD_LABEL", { messageId, labelId: inboxId }, s);
+  if (trashId && msg.labelIds.includes(trashId))
+    recordMutation("REMOVE_LABEL", { messageId, labelId: trashId }, s);
+};
 export const markAsSpam = (s: LocalStore, messageId: string) => {
   const msg = s.messages.get(messageId);
   if (!msg) return;

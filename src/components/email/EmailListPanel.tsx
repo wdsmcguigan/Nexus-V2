@@ -8,7 +8,6 @@ import {
   Table2,
   RefreshCw,
   Settings2,
-  PanelRightClose,
   Search,
   X,
   Link,
@@ -32,6 +31,8 @@ import { KanbanView } from "@/components/views/KanbanView";
 import { TableView } from "@/components/views/TableView";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
+import { toast } from "sonner";
+import { refreshAllAccounts } from "@/storage/refresh";
 import { EmailRow } from "./EmailRow";
 import { EmailRowContextMenu } from "./EmailRowContextMenu";
 import { LabelPickerDialog } from "@/components/email/LabelPickerPopover";
@@ -331,23 +332,27 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
       }
 
       function advanceAfterAction() {
-        // After archive/delete, move focus to next message (or prev if at end)
+        // After archive/delete, advance the cursor to the next message (or
+        // prev if at end). Only open it if the removed message was the one
+        // being read — the cursor itself never opens (spec §6.4).
         const next = msgList[Math.min(msgList.length - 1, Math.max(0, idx + 1))];
         const target = next && next.id !== activeId ? next : msgList[Math.max(0, idx - 1)];
         if (target) {
-          openEmail(target.id);
+          setFocusedRow(target.id);
+          if (selectedEmailId === activeId) openEmail(target.id);
           scrollToMsg(target.id);
         }
       }
 
+      // j/k move the cursor without opening (spec §6.4) — Enter/Space opens.
       if (e.key === "j" || e.key === "ArrowDown") {
         e.preventDefault();
         const next = msgList[Math.min(msgList.length - 1, Math.max(0, idx + 1))];
-        if (next) { openEmail(next.id); scrollToMsg(next.id); }
+        if (next) { setFocusedRow(next.id); scrollToMsg(next.id); }
       } else if (e.key === "k" || e.key === "ArrowUp") {
         e.preventDefault();
         const prev = msgList[Math.max(0, (idx === -1 ? 0 : idx) - 1)];
-        if (prev) { openEmail(prev.id); scrollToMsg(prev.id); }
+        if (prev) { setFocusedRow(prev.id); scrollToMsg(prev.id); }
       } else if (e.key === "Enter" || e.key === " ") {
         if (activeId) { e.preventDefault(); openEmail(activeId); }
       } else if (e.key === "I") {
@@ -376,12 +381,17 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
             Mut.archiveMessage(localStore, activeMsg.id);
             advanceAfterAction();
             break;
-          case "delete":
+          case "delete": {
             if (!activeMsg) return;
             e.preventDefault();
-            Mut.deleteMessage(localStore, activeMsg.id);
+            const trashedId = activeMsg.id;
+            Mut.trashMessage(localStore, trashedId);
+            toast("Moved to Trash", {
+              action: { label: "Undo", onClick: () => Mut.untrashMessage(localStore, trashedId) },
+            });
             advanceAfterAction();
             break;
+          }
           case "markRead":
             if (!activeMsg) return;
             e.preventDefault();
@@ -605,14 +615,15 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
               <Settings2 />
             </Button>
           </Tooltip>
-          <Tooltip label="Refresh" shortcut="⌘R">
-            <Button variant="ghost" size="sm" iconOnly aria-label="Refresh">
+          <Tooltip label="Refresh">
+            <Button
+              variant="ghost"
+              size="sm"
+              iconOnly
+              aria-label="Refresh"
+              onClick={() => void refreshAllAccounts()}
+            >
               <RefreshCw />
-            </Button>
-          </Tooltip>
-          <Tooltip label="Collapse panel">
-            <Button variant="ghost" size="sm" iconOnly aria-label="Collapse">
-              <PanelRightClose />
             </Button>
           </Tooltip>
           <Tooltip label={isDetached ? "Re-attach to navigation" : "Detach — independent filter"}>
@@ -831,9 +842,13 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
           role="grid"
           aria-multiselectable
           aria-label="Email list"
+          aria-rowcount={vItems.length}
           className="nx-scroll h-full overflow-auto outline-none"
         >
-          <div style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}>
+          <div
+            role="presentation"
+            style={{ height: virtualizer.getTotalSize(), position: "relative", width: "100%" }}
+          >
             {virtualizer.getVirtualItems().map((vi) => {
               const item = vItems[vi.index];
               if (!item) return null;
@@ -842,6 +857,8 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                 return (
                   <div
                     key={`h-${vi.index}`}
+                    role="row"
+                    aria-rowindex={vi.index + 1}
                     data-index={vi.index}
                     ref={virtualizer.measureElement}
                     style={{
@@ -854,7 +871,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                     }}
                     className="flex items-center border-b border-border-subtle bg-surface-1 px-4"
                   >
-                    <span className="text-overline uppercase text-text-tertiary">
+                    <span role="gridcell" className="text-overline uppercase text-text-tertiary">
                       {item.label}
                     </span>
                   </div>
@@ -865,12 +882,16 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
               const isSelected = selectedEmailIds.has(msg.id);
               const isSinglySelected = selectedEmailId === msg.id;
               const isFocused = focusedRowId === msg.id;
+              // Roving-tabindex seed: with no cursor yet, the first row is the
+              // Tab entry point — otherwise Tab would skip the entire list.
+              const tabSeedId = focusedRowId ?? selectedEmailId ?? msgList[0]?.id;
               const msgLabels = resolvedLabels.get(msg.id) ?? [];
               const msgStatus = resolvedStatuses.get(msg.id) ?? null;
 
               return (
                 <div
                   key={msg.id}
+                  role="presentation"
                   data-index={vi.index}
                   ref={virtualizer.measureElement}
                   style={{
@@ -891,7 +912,7 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                       if (next) openEmail(next.id);
                     }}
                     onDelete={() => {
-                      Mut.deleteMessage(localStore, msg.id);
+                      Mut.trashMessage(localStore, msg.id);
                       const i = msgList.findIndex((m) => m.id === msg.id);
                       const next = msgList[i + 1] ?? msgList[i - 1];
                       if (next) openEmail(next.id);
@@ -903,6 +924,8 @@ export function EmailListPanel({ panelId }: { panelId: string }) {
                       showSnippets={showSnippets}
                       selected={isSelected || isSinglySelected}
                       focused={isFocused}
+                      tabbable={msg.id === tabSeedId}
+                      ariaRowIndex={vi.index + 1}
                       ghosted={!isPanelFocused}
                       inSelectionSet={isSelected}
                       labels={msgLabels}
@@ -1018,8 +1041,29 @@ function BulkActionBar({
     onClear();
   }
 
+  // Deleting >10 messages arms a two-step confirm on the button itself
+  // (click once → "Delete N?", click again → execute). Disarms after 4s.
+  const [deleteArmed, setDeleteArmed] = React.useState(false);
+  const disarmTimer = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(() => () => { if (disarmTimer.current) clearTimeout(disarmTimer.current); }, []);
+
   function deleteAll() {
-    for (const id of selectedIds) Mut.deleteMessage(localStore, id);
+    if (count > 10 && !deleteArmed) {
+      setDeleteArmed(true);
+      if (disarmTimer.current) clearTimeout(disarmTimer.current);
+      disarmTimer.current = setTimeout(() => setDeleteArmed(false), 4000);
+      return;
+    }
+    if (disarmTimer.current) clearTimeout(disarmTimer.current);
+    setDeleteArmed(false);
+    const ids = [...selectedIds];
+    for (const id of ids) Mut.trashMessage(localStore, id);
+    toast(`Moved ${ids.length} ${ids.length === 1 ? "message" : "messages"} to Trash`, {
+      action: {
+        label: "Undo",
+        onClick: () => { for (const id of ids) Mut.untrashMessage(localStore, id); },
+      },
+    });
     onClear();
   }
 
@@ -1062,14 +1106,19 @@ function BulkActionBar({
         </button>
       </Tooltip>
 
-      <Tooltip label="Delete all (#)">
+      <Tooltip label={deleteArmed ? "Click again to confirm" : "Delete all (#)"}>
         <button
           type="button"
           onClick={deleteAll}
-          className="flex items-center gap-1.5 rounded-xs px-2 py-1 text-caption text-text-secondary hover:bg-surface-4 hover:text-error"
+          className={cn(
+            "flex items-center gap-1.5 rounded-xs px-2 py-1 text-caption",
+            deleteArmed
+              ? "bg-danger/10 text-danger"
+              : "text-text-secondary hover:bg-surface-4 hover:text-danger",
+          )}
         >
           <Trash2 size={13} />
-          Delete
+          {deleteArmed ? `Delete ${count}?` : "Delete"}
         </button>
       </Tooltip>
 

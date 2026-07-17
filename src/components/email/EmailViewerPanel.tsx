@@ -609,10 +609,13 @@ export function EmailViewerPanel({ panelId }: { panelId: string }) {
                     {/* Delete */}
                     <DropdownMenu.Item
                       onSelect={() => {
-                        Mut.deleteMessage(localStore, msg.id);
-                        toast("Moved to Trash");
+                        const id = msg.id;
+                        Mut.trashMessage(localStore, id);
+                        toast("Moved to Trash", {
+                          action: { label: "Undo", onClick: () => Mut.untrashMessage(localStore, id) },
+                        });
                       }}
-                      className="flex h-7 cursor-pointer items-center gap-2 rounded-xs px-2 text-body text-error outline-none focus:bg-error/10 focus:text-error"
+                      className="flex h-7 cursor-pointer items-center gap-2 rounded-xs px-2 text-body text-danger outline-none focus:bg-danger/10 focus:text-danger"
                     >
                       <Trash2 size={12} />
                       Delete

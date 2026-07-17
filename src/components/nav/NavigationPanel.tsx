@@ -21,7 +21,7 @@ import {
   Check,
   type LucideIcon,
 } from "lucide-react";
-import { Panel } from "@/components/panel/Panel";
+import { Panel, PanelCollapseButton } from "@/components/panel/Panel";
 import { PanelHeader } from "@/components/panel/PanelHeader";
 import { Avatar } from "@/components/ui/Avatar";
 import { Button } from "@/components/ui/Button";
@@ -45,12 +45,30 @@ import {
 import { localStore } from "@/storage/local";
 import * as Mut from "@/state/mutations";
 import { cn } from "@/lib/utils";
+import { getAppPreferences, saveAppPreferences, type AppPreferences } from "@/lib/appPreferences";
 import type { PanelLink } from "@/design-system/tokens";
-import type { Folder as FolderType, Label as LabelType } from "@/data/types";
+import type { Account, Folder as FolderType, Label as LabelType } from "@/data/types";
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
 const PANEL_ID = "nav";
+
+/** Least-used color from the 21-color link palette (1-21; 0 is invalid). */
+function nextLabelColor(): number {
+  const usage = new Map<number, number>();
+  for (let c = 1; c <= 21; c++) usage.set(c, 0);
+  for (const l of localStore.labels.values()) {
+    if (l.kind === "user" && usage.has(l.color)) {
+      usage.set(l.color, (usage.get(l.color) ?? 0) + 1);
+    }
+  }
+  let best = 1;
+  let bestCount = Infinity;
+  for (const [c, n] of usage) {
+    if (n < bestCount) { best = c; bestCount = n; }
+  }
+  return best;
+}
 
 const SYSTEM_LABEL_ICON: Record<string, LucideIcon> = {
   inbox: Inbox,
@@ -390,11 +408,9 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
         </div>
       ) : (
         <ContextMenu items={ctxItems}>
-          <button
-            type="button"
+          <div
             data-list-row
             data-selected={active ? "true" : undefined}
-            onClick={() => setFolder(label.id)}
             data-label-id={label.id}
             style={{ paddingLeft: indentPx + 8 }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; setDragOver(true); }}
@@ -408,7 +424,6 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
             className={cn(
               "group/row relative flex h-8 w-full items-center gap-2 rounded-sm pr-2 text-left",
               "transition-colors duration-fast ease-out",
-              "focus-visible:outline-none focus-visible:shadow-focus",
               dragOver && "bg-accent/20 ring-1 ring-accent",
               active
                 ? "bg-accent-soft text-text-primary"
@@ -425,32 +440,39 @@ function LabelTreeNode({ label, depth = 0 }: { label: LabelType; depth?: number 
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); setExpanded((v) => !v); }}
-                className="flex size-4 shrink-0 items-center justify-center text-text-tertiary hover:text-text-secondary"
+                className="flex size-4 shrink-0 items-center justify-center rounded-xs text-text-tertiary hover:text-text-secondary focus-visible:outline-none focus-visible:shadow-focus"
                 aria-label={expanded ? "Collapse" : "Expand"}
+                aria-expanded={expanded}
               >
                 {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
               </button>
             ) : (
               <span className="size-4 shrink-0" />
             )}
-            <Tag
-              color={label.color as PanelLink}
-              size="sm"
-              selected={active}
+            <button
+              type="button"
+              onClick={() => setFolder(label.id)}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
             >
-              {displayName}
-            </Tag>
-            <span className="flex-1" />
-            {unread > 0 ? (
-              <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
-                {unread}
-              </span>
-            ) : count > 0 ? (
-              <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
-                {count}
-              </span>
-            ) : null}
-          </button>
+              <Tag
+                color={label.color as PanelLink}
+                size="sm"
+                selected={active}
+              >
+                {displayName}
+              </Tag>
+              <span className="flex-1" />
+              {unread > 0 ? (
+                <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
+                  {unread}
+                </span>
+              ) : count > 0 ? (
+                <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
+                  {count}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </ContextMenu>
       )}
       {expanded && (
@@ -558,11 +580,9 @@ function FolderTreeNode({
         </div>
       ) : (
         <ContextMenu items={ctxItems}>
-          <button
-            type="button"
+          <div
             data-list-row
             data-selected={active ? "true" : undefined}
-            onClick={() => setFolder(folder.id)}
             data-folder-id={folder.id}
             style={{ paddingLeft: indentPx + 8 }}
             onDragOver={(e) => { e.preventDefault(); e.dataTransfer.dropEffect = "move"; setDragOver(true); }}
@@ -576,7 +596,6 @@ function FolderTreeNode({
             className={cn(
               "group/row relative flex h-8 w-full items-center gap-2 rounded-sm pr-2 text-left",
               "transition-colors duration-fast ease-out",
-              "focus-visible:outline-none focus-visible:shadow-focus",
               dragOver && "bg-accent/20 ring-1 ring-accent",
               active
                 ? "bg-accent-soft text-text-primary"
@@ -596,29 +615,36 @@ function FolderTreeNode({
                   e.stopPropagation();
                   setExpanded((v) => !v);
                 }}
-                className="flex size-4 shrink-0 items-center justify-center text-text-tertiary hover:text-text-secondary"
+                className="flex size-4 shrink-0 items-center justify-center rounded-xs text-text-tertiary hover:text-text-secondary focus-visible:outline-none focus-visible:shadow-focus"
                 aria-label={expanded ? "Collapse" : "Expand"}
+                aria-expanded={expanded}
               >
                 {expanded ? <ChevronDown size={10} /> : <ChevronRight size={10} />}
               </button>
             ) : (
               <span className="size-4 shrink-0" />
             )}
-            <Folder
-              size={13}
-              className={cn(active ? "text-accent" : "opacity-dim group-hover/row:opacity-full")}
-            />
-            <span className="min-w-0 flex-1 truncate text-body">{folder.name}</span>
-            {unread > 0 ? (
-              <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
-                {unread}
-              </span>
-            ) : count > 0 ? (
-              <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
-                {count}
-              </span>
-            ) : null}
-          </button>
+            <button
+              type="button"
+              onClick={() => setFolder(folder.id)}
+              className="flex h-full min-w-0 flex-1 items-center gap-2 rounded-sm text-left focus-visible:outline-none focus-visible:shadow-focus"
+            >
+              <Folder
+                size={13}
+                className={cn(active ? "text-accent" : "opacity-dim group-hover/row:opacity-full")}
+              />
+              <span className="min-w-0 flex-1 truncate text-body">{folder.name}</span>
+              {unread > 0 ? (
+                <span className="rounded-xs bg-surface-3 px-1 py-px font-mono text-mono-xs font-semibold text-text-secondary">
+                  {unread}
+                </span>
+              ) : count > 0 ? (
+                <span className="font-mono text-mono-xs text-text-tertiary opacity-dim">
+                  {count}
+                </span>
+              ) : null}
+            </button>
+          </div>
         </ContextMenu>
       )}
       {hasChildren && expanded &&
@@ -631,6 +657,62 @@ function FolderTreeNode({
           />
         ))}
     </>
+  );
+}
+
+// ─── Account nav row ──────────────────────────────────────────────────────────
+
+/** Clickable account row — selects the `account:<id>` pseudo-folder (all mail
+ *  for that account); clicking the active account returns to the unified inbox. */
+function AccountNavRow({ account }: { account: Account }) {
+  const folderId = useWorkspace((s) => s.selectedFolderId);
+  const setFolder = useWorkspace((s) => s.setSelectedFolder);
+  const accountFolderId = `account:${account.id}`;
+  const active = folderId === accountFolderId;
+
+  return (
+    <button
+      type="button"
+      onClick={() => setFolder(active ? "inbox" : accountFolderId)}
+      className={cn(
+        "group/row relative flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left",
+        "transition-colors duration-fast ease-out",
+        "focus-visible:outline-none focus-visible:shadow-focus",
+        active
+          ? "bg-accent-soft text-text-primary"
+          : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
+      )}
+    >
+      {active && (
+        <span
+          aria-hidden
+          className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-xs bg-accent"
+        />
+      )}
+      <div className="relative shrink-0">
+        <Avatar
+          name={account.email}
+          size={20}
+          colorSeed={8}
+          src={account.photoUrl}
+          email={account.email}
+        />
+        <div
+          className={cn(
+            "absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-1 ring-surface-1",
+            SYNC_DOT_COLOR[account.syncStatus] ?? "bg-success",
+          )}
+        />
+      </div>
+      <span
+        className={cn(
+          "min-w-0 flex-1 truncate font-mono text-mono-sm",
+          active ? "text-text-primary" : "text-text-secondary",
+        )}
+      >
+        {account.email}
+      </span>
+    </button>
   );
 }
 
@@ -720,11 +802,23 @@ export function NavigationPanel() {
 
   const allTags = useAllTags();
 
-  // Labels & Tags display preferences
-  const [showLabels, setShowLabels] = React.useState(true);
-  const [showTags, setShowTags] = React.useState(true);
-  const [labelSort, setLabelSort] = React.useState<LabelSort>("manual");
-  const [tagSort, setTagSort] = React.useState<TagSort>("count-desc");
+  // Labels & Tags display preferences — persisted app-wide (spatial memory).
+  const navPrefs = getAppPreferences().navPrefs;
+  const [showLabels, _setShowLabels] = React.useState(navPrefs.showLabels);
+  const [showTags, _setShowTags] = React.useState(navPrefs.showTags);
+  const [labelSort, _setLabelSort] = React.useState<LabelSort>(navPrefs.labelSort as LabelSort);
+  const [tagSort, _setTagSort] = React.useState<TagSort>(navPrefs.tagSort as TagSort);
+  const persistNavPref = (patch: Partial<AppPreferences["navPrefs"]>) =>
+    saveAppPreferences({ navPrefs: { ...getAppPreferences().navPrefs, ...patch } });
+  const setShowLabels = (v: boolean) => { _setShowLabels(v); persistNavPref({ showLabels: v }); };
+  const setShowTags = (v: boolean) => { _setShowTags(v); persistNavPref({ showTags: v }); };
+  const setLabelSort = (v: LabelSort) => { _setLabelSort(v); persistNavPref({ labelSort: v }); };
+  const setTagSort = (v: TagSort) => { _setTagSort(v); persistNavPref({ tagSort: v }); };
+
+  // The label list folds past this count — an unranked 40-pill wall defeats
+  // the nav; the fold keeps the (sorted) head scannable.
+  const LABEL_FOLD_COUNT = 12;
+  const [showAllLabels, setShowAllLabels] = React.useState(false);
 
   const sortedRootLabels = React.useMemo(() => {
     if (!showLabels) return [];
@@ -796,33 +890,20 @@ export function NavigationPanel() {
     <Panel
       panelId={PANEL_ID}
       type="navigation"
-      header={<PanelHeader title="Mail" hideHandle />}
+      collapsible
+      header={
+        <PanelHeader
+          title="Mail"
+          hideHandle
+          actions={<PanelCollapseButton panelId={PANEL_ID} />}
+        />
+      }
     >
       <div data-scroll className="nx-scroll h-full overflow-auto">
         {/* NAV-ACCOUNT-DOT */}
         <div className="border-b border-border-subtle px-2 py-2">
           {accounts.map((a) => (
-            <button
-              key={a.id}
-              type="button"
-              className={cn(
-                "flex h-8 w-full items-center gap-2 rounded-sm px-2 text-left",
-                "transition-colors duration-fast hover:bg-surface-2",
-              )}
-            >
-              <div className="relative shrink-0">
-                <Avatar name={a.email} size={20} colorSeed={8} src={a.photoUrl} email={a.email} />
-                <div
-                  className={cn(
-                    "absolute -bottom-0.5 -right-0.5 size-2 rounded-full ring-1 ring-surface-1",
-                    SYNC_DOT_COLOR[a.syncStatus] ?? "bg-success",
-                  )}
-                />
-              </div>
-              <span className="min-w-0 flex-1 truncate font-mono text-mono-sm text-text-secondary">
-                {a.email}
-              </span>
-            </button>
+            <AccountNavRow key={a.id} account={a} />
           ))}
         </div>
 
@@ -1052,9 +1133,26 @@ export function NavigationPanel() {
 
           {labelTagsExpanded && (
             <>
-              {showLabels && sortedRootLabels.map((label) => (
-                <LabelTreeNode key={label.id} label={label} depth={0} />
-              ))}
+              {showLabels &&
+                (showAllLabels ? sortedRootLabels : sortedRootLabels.slice(0, LABEL_FOLD_COUNT)).map(
+                  (label) => <LabelTreeNode key={label.id} label={label} depth={0} />,
+                )}
+              {showLabels && sortedRootLabels.length > LABEL_FOLD_COUNT && (
+                <button
+                  type="button"
+                  onClick={() => setShowAllLabels((v) => !v)}
+                  className="flex h-7 w-full items-center gap-2 rounded-sm px-2 text-left text-caption text-text-tertiary transition-colors duration-fast hover:bg-surface-2 hover:text-text-secondary"
+                >
+                  {showAllLabels ? (
+                    <ChevronDown size={10} className="shrink-0" />
+                  ) : (
+                    <ChevronRight size={10} className="shrink-0" />
+                  )}
+                  {showAllLabels
+                    ? "Show fewer"
+                    : `Show all ${sortedRootLabels.length} labels`}
+                </button>
+              )}
               {creatingLabel && (
                 <InlineCreate
                   onCommit={(name) => {
@@ -1063,7 +1161,7 @@ export function NavigationPanel() {
                       vaultId: localStore.vault?.id ?? "local",
                       kind: "user",
                       name,
-                      color: Math.floor(Math.random() * 12),
+                      color: nextLabelColor(),
                       position: localStore.labels.size,
                     });
                     setCreatingLabel(false);

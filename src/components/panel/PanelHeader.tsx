@@ -19,6 +19,7 @@ export function PanelHeader({
   actions,
   compact,
   className,
+  hideHandle: _hideHandle, // deprecated no-op — kept out of DOM spread
   ...props
 }: PanelHeaderProps) {
   return (

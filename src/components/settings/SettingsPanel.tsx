@@ -48,7 +48,6 @@ import { useAccounts } from "@/storage/useStore";
 import {
   isTauri,
   syncGmailNow,
-  startGmailOAuth,
   disconnectAccount,
   getRelayStatus,
   setRelayUrl,
@@ -64,6 +63,7 @@ import {
   type RelayStatus,
 } from "@/storage/tauri";
 import { toast } from "sonner";
+import { AddAccountModal } from "@/components/onboarding/AddAccountModal";
 import { CustomFieldsSettings } from "@/components/settings/CustomFieldsSettings";
 import { RulesSettings } from "@/components/settings/RulesSettings";
 import { TemplatesSettings } from "@/components/settings/TemplatesSettings";
@@ -117,20 +117,20 @@ const DATA_ACTION_OPTIONS: {
   destructive: boolean;
 }[] = [
   {
-    value: "delete_messages",
-    label: "Remove messages",
-    description:
-      "Emails are deleted from Nexus. Label structure is kept so reconnecting this account will re-populate your inbox.",
-    icon: Trash2,
-    destructive: true,
-  },
-  {
     value: "keep",
     label: "Keep local copy",
     description:
       "Messages stay in Nexus for offline reading. New mail won't sync until you reconnect.",
     icon: HardDrive,
     destructive: false,
+  },
+  {
+    value: "delete_messages",
+    label: "Remove messages",
+    description:
+      "Emails are deleted from Nexus. Label structure is kept so reconnecting this account will re-populate your inbox.",
+    icon: Trash2,
+    destructive: true,
   },
   {
     value: "delete_all",
@@ -153,7 +153,7 @@ function DisconnectModal({
   onClose: () => void;
   onConfirm: (action: DataAction) => void;
 }) {
-  const [selected, setSelected] = React.useState<DataAction>("delete_messages");
+  const [selected, setSelected] = React.useState<DataAction>("keep");
 
   const chosen = DATA_ACTION_OPTIONS.find((o) => o.value === selected)!;
 
@@ -261,7 +261,7 @@ function AccountRow({ accountId, email }: { accountId: string; email: string }) 
     try {
       await syncGmailNow(accountId);
     } catch (e) {
-      console.warn("sync_gmail_now error:", e);
+      toast.error(`Sync failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setSyncing(false);
     }
@@ -273,7 +273,7 @@ function AccountRow({ accountId, email }: { accountId: string; email: string }) 
     try {
       await disconnectAccount(accountId, action);
     } catch (e) {
-      console.warn("disconnect_account error:", e);
+      toast.error(`Disconnect failed: ${e instanceof Error ? e.message : String(e)}`);
     } finally {
       setDisconnecting(false);
     }
@@ -547,7 +547,7 @@ function RelaySection() {
             <div className="mx-4 mb-4 flex items-center gap-2 rounded-sm border border-border-subtle bg-surface-2 px-3 py-2">
               {statusDot === "green" && <Wifi size={14} className="text-success" />}
               {statusDot === "yellow" && <Wifi size={14} className="text-warning" />}
-              {statusDot === "red" && <WifiOff size={14} className="text-error" />}
+              {statusDot === "red" && <WifiOff size={14} className="text-danger" />}
               {!statusDot && <WifiOff size={14} className="text-text-muted" />}
               <span className="text-body text-text-secondary">
                 {!status.configured
@@ -1360,6 +1360,7 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
   }
 
   const [activeSection, setActiveSection] = React.useState<"accounts" | "preferences" | "fields" | "relay" | "rules" | "templates" | "calendar" | "shortcuts">("accounts");
+  const [addAccountOpen, setAddAccountOpen] = React.useState(false);
   const [rebindingAction, setRebindingAction] = React.useState<ShortcutAction | null>(null);
 
   React.useEffect(() => {
@@ -1387,16 +1388,26 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
       type="stage"
       header={<PanelHeader title="Settings" />}
     >
-      <div className="flex h-full">
-        {/* Left nav */}
-        <div className="flex w-40 shrink-0 flex-col border-r border-border-subtle bg-surface-1 py-2">
+      {/* Container-query responsive: side-docked (narrow) stacks a horizontal
+          tab strip above the content; top/bottom-docked (wide) uses the
+          vertical section rail beside it (spec: CQ, never media queries). */}
+      <div className="flex h-full flex-col @[640px]:flex-row">
+        {/* Section nav — strip when narrow, rail when wide */}
+        <div
+          className={cn(
+            "flex shrink-0 bg-surface-1",
+            "flex-row overflow-x-auto border-b border-border-subtle",
+            "@[640px]:w-40 @[640px]:flex-col @[640px]:overflow-x-visible",
+            "@[640px]:border-b-0 @[640px]:border-r @[640px]:py-2",
+          )}
+        >
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setActiveSection(item.id)}
               className={cn(
-                "flex items-center gap-2 px-3 py-2 text-left text-body transition-colors",
+                "flex shrink-0 items-center gap-2 px-3 py-2 text-left text-body transition-colors",
                 activeSection === item.id
                   ? "bg-accent-soft text-text-primary"
                   : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
@@ -1411,17 +1422,19 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
         </div>
 
         {/* Right content */}
+        {/* Wide (top/bottom-docked): cap section width so rows stay readable
+            instead of stretching across the full workspace. */}
         <div className="min-w-0 flex-1 overflow-auto">
           {activeSection === "accounts" && (
-            <div>
+            <div className="@[640px]:max-w-3xl">
               <SectionHeader>Connected accounts</SectionHeader>
               {accounts.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
                   <Mail size={32} className="text-text-muted" />
                   <p className="text-body text-text-tertiary">No accounts connected yet.</p>
                   {isTauri() && (
-                    <Button variant="primary" size="md" onClick={() => startGmailOAuth()}>
-                      Connect Gmail
+                    <Button variant="primary" size="md" onClick={() => setAddAccountOpen(true)}>
+                      Connect an account
                     </Button>
                   )}
                   {!isTauri() && (
@@ -1446,11 +1459,18 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
 
               {accounts.length > 0 && isTauri() && (
                 <div className="px-4 py-3">
-                  <Button variant="secondary" size="md" onClick={() => startGmailOAuth()}>
+                  <Button variant="secondary" size="md" onClick={() => setAddAccountOpen(true)}>
                     <Mail size={14} />
                     Add account
                   </Button>
                 </div>
+              )}
+
+              {addAccountOpen && (
+                <AddAccountModal
+                  onConnected={() => setAddAccountOpen(false)}
+                  onClose={() => setAddAccountOpen(false)}
+                />
               )}
 
               {accounts.length > 0 && (
@@ -1490,7 +1510,10 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
           )}
 
           {activeSection === "preferences" && (
-            <div>
+            /* Wide (top/bottom dock): preference groups flow into 2-3 CSS
+               columns instead of one narrow strip with dead space. */
+            <div className="@[900px]:columns-2 @[1500px]:columns-3">
+              <div className="break-inside-avoid">
               {/* Theme */}
               <SectionHeader>Theme</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1524,7 +1547,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Density */}
               <SectionHeader>List density</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-4">
@@ -1561,7 +1586,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Open filtered views */}
               <SectionHeader>Open filtered views</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-1">
@@ -1610,7 +1637,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
               <p className="px-4 pb-4 font-mono text-mono-xs text-text-muted">
                 ⌘/Ctrl+click always does the opposite of this setting.
               </p>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Conversation view */}
               <SectionHeader>Conversation view</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1635,7 +1664,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Show snippets */}
               <SectionHeader>Message snippets</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1660,7 +1691,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Stars */}
               <SectionHeader>Stars</SectionHeader>
               <div className="px-4 pb-4">
@@ -1753,7 +1786,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   );
                 })()}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Undo send */}
               <SectionHeader>Undo send</SectionHeader>
               <div className="flex gap-1.5 px-4 pb-4">
@@ -1781,7 +1816,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Mark as read timing */}
               <SectionHeader>Mark as read</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-4">
@@ -1819,7 +1856,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Desktop notifications */}
               <SectionHeader>Desktop notifications</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1844,7 +1883,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Translate */}
               <SectionHeader>Translation</SectionHeader>
               <div className="px-4 pb-4">
@@ -1866,22 +1907,31 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   Translation API v2.
                 </p>
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Panel Colors */}
               <PanelColorsSettings />
+              </div>
             </div>
           )}
 
           {activeSection === "fields" && (
-            <div className="p-4">
+            <div className="p-4 @[640px]:max-w-3xl">
               <CustomFieldsSettings />
             </div>
           )}
 
-          {activeSection === "rules" && <RulesSettings />}
+          {activeSection === "rules" && (
+            <div className="@[640px]:max-w-3xl"><RulesSettings /></div>
+          )}
 
-          {activeSection === "templates" && <TemplatesSettings />}
-          {activeSection === "calendar" && <CalendarSettings />}
+          {activeSection === "templates" && (
+            <div className="@[640px]:max-w-3xl"><TemplatesSettings /></div>
+          )}
+          {activeSection === "calendar" && (
+            <div className="@[640px]:max-w-3xl"><CalendarSettings /></div>
+          )}
 
           {activeSection === "shortcuts" && (
             <div>
@@ -1894,13 +1944,16 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   Reset all
                 </Button>
               </div>
-              <div className="divide-y divide-border-subtle">
+              <div className="@[900px]:columns-2 @[1500px]:columns-3">
                 {DEFAULT_SHORTCUTS.map((def) => {
                   const isRebinding = rebindingAction === def.action;
                   const customKey = keyBindings[def.action];
                   const currentKey = effectiveKey(def.action, keyBindings);
                   return (
-                    <div key={def.action} className="flex items-center gap-4 px-4 py-2.5">
+                    <div
+                      key={def.action}
+                      className="flex break-inside-avoid items-center gap-4 border-b border-border-subtle px-4 py-2.5"
+                    >
                       <div className="flex-1">
                         <span className="text-body text-text-secondary">{def.label}</span>
                         {customKey && (
@@ -1988,7 +2041,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
             </div>
           )}
 
-          {activeSection === "relay" && <RelaySection />}
+          {activeSection === "relay" && (
+            <div className="@[640px]:max-w-3xl"><RelaySection /></div>
+          )}
         </div>
       </div>
     </Panel>

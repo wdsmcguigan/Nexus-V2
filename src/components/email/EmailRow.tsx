@@ -19,6 +19,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { labelLeaf } from "@/lib/labels";
 import { Avatar } from "@/components/ui/Avatar";
 import { Tag } from "@/components/ui/Tag";
 import { pickPanelLink } from "@/design-system/tokens";
@@ -34,6 +35,11 @@ interface EmailRowProps {
   density: Density;
   selected: boolean;
   focused: boolean;
+  /** Roving-tabindex seed — exactly one row per list is Tab-reachable. */
+  tabbable?: boolean;
+  /** 1-based position within the grid (incl. group headers) for AT
+   *  "row N of M" announcements. */
+  ariaRowIndex?: number;
   ghosted: boolean;
   inSelectionSet: boolean;
   /** Pre-resolved labels for this message (looked up by parent). */
@@ -94,6 +100,8 @@ export const EmailRow = React.memo(function EmailRow({
   density,
   selected,
   focused,
+  tabbable = false,
+  ariaRowIndex,
   ghosted,
   inSelectionSet,
   labels,
@@ -125,6 +133,7 @@ export const EmailRow = React.memo(function EmailRow({
   return (
     <div
       role="row"
+      aria-rowindex={ariaRowIndex}
       data-testid="email-row"
       aria-selected={inSelectionSet}
       data-list-row
@@ -138,9 +147,10 @@ export const EmailRow = React.memo(function EmailRow({
       }}
       onClick={onSelect}
       onMouseEnter={onFocus}
-      tabIndex={focused ? 0 : -1}
+      onFocus={onFocus}
+      tabIndex={focused || tabbable ? 0 : -1}
       className={cn(
-        "group/row relative flex w-full items-stretch px-2",
+        "group/row relative w-full",
         "border-b border-border-subtle cursor-default outline-none",
         "transition-colors duration-fast ease-out",
         "hover:bg-[rgba(255,255,255,0.03)]",
@@ -166,6 +176,13 @@ export const EmailRow = React.memo(function EmailRow({
           style={{ backgroundColor: PRI_COLORS[msg.priority] ?? "transparent", opacity: 0.5 }}
         />
       )}
+      {/* Single gridcell carries the row's flex layout — a grid row needs
+          cell children for AT to announce position (spec §10.3). */}
+      <div
+        role="gridcell"
+        className="flex w-full min-w-0 items-stretch px-2"
+        style={{ minHeight: height }}
+      >
 
       {/* Checkbox */}
       <div
@@ -304,8 +321,13 @@ export const EmailRow = React.memo(function EmailRow({
           )}
         >
           {labels.slice(0, maxLabels).map((l) => (
-            <Tag key={l.id} color={l.color as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8} size="sm">
-              {l.name}
+            <Tag
+              key={l.id}
+              color={l.color as 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8}
+              size="sm"
+              title={l.name}
+            >
+              {labelLeaf(l.name)}
             </Tag>
           ))}
         </div>
@@ -350,6 +372,7 @@ export const EmailRow = React.memo(function EmailRow({
         {threadCount && threadCount > 1 && (
           <span className="font-mono text-mono-xs text-text-muted">{threadCount}</span>
         )}
+      </div>
       </div>
     </div>
   );
