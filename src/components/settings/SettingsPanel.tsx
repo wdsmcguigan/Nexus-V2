@@ -1388,16 +1388,26 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
       type="stage"
       header={<PanelHeader title="Settings" />}
     >
-      <div className="flex h-full">
-        {/* Left nav */}
-        <div className="flex w-40 shrink-0 flex-col border-r border-border-subtle bg-surface-1 py-2">
+      {/* Container-query responsive: side-docked (narrow) stacks a horizontal
+          tab strip above the content; top/bottom-docked (wide) uses the
+          vertical section rail beside it (spec: CQ, never media queries). */}
+      <div className="flex h-full flex-col @[640px]:flex-row">
+        {/* Section nav — strip when narrow, rail when wide */}
+        <div
+          className={cn(
+            "flex shrink-0 bg-surface-1",
+            "flex-row overflow-x-auto border-b border-border-subtle",
+            "@[640px]:w-40 @[640px]:flex-col @[640px]:overflow-x-visible",
+            "@[640px]:border-b-0 @[640px]:border-r @[640px]:py-2",
+          )}
+        >
           {navItems.map((item) => (
             <button
               key={item.id}
               type="button"
               onClick={() => setActiveSection(item.id)}
               className={cn(
-                "flex items-center gap-2 px-3 py-2 text-left text-body transition-colors",
+                "flex shrink-0 items-center gap-2 px-3 py-2 text-left text-body transition-colors",
                 activeSection === item.id
                   ? "bg-accent-soft text-text-primary"
                   : "text-text-secondary hover:bg-surface-2 hover:text-text-primary",
@@ -1412,7 +1422,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
         </div>
 
         {/* Right content */}
-        <div className="min-w-0 flex-1 overflow-auto">
+        {/* Wide (top/bottom-docked): cap section width so rows stay readable
+            instead of stretching across the full workspace. */}
+        <div className="min-w-0 flex-1 overflow-auto @[640px]:[&>div]:max-w-3xl">
           {activeSection === "accounts" && (
             <div>
               <SectionHeader>Connected accounts</SectionHeader>

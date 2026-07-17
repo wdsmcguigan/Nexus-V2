@@ -889,13 +889,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     if (existing) {
       existing.api.setActive();
     } else {
-      api.addPanel({
+      const panel = api.addPanel({
         id: "settings",
         component: "settings",
         title: "Settings",
         minimumWidth: 420,
-        position: { direction: "right" },
+        minimumHeight: 220,
+        position: { direction: "below" },
       });
+      panel.api.setSize({ height: 380 });
     }
   },
 
