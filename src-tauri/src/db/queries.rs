@@ -34,6 +34,36 @@ pub struct HydratePayload {
 }
 
 impl VaultDb {
+    /// Load the namespaced (module) slice of the mutation log for hydration.
+    /// Module projections (notes, tasks, timekit, …) are rebuilt on the
+    /// frontend by replaying these after every hydrate — without them, all
+    /// module data silently vanishes on the next sync tick. Namespaced kinds
+    /// contain "/" (e.g. `org.nexus.notes/CREATE_NOTE`); core kinds never do,
+    /// which keeps this from dragging the full multi-thousand-row log across
+    /// IPC. Ordered by lamport so replay preserves causality.
+    fn load_module_mutations(&self, vault_id: &str) -> Result<Vec<JsonValue>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT id, device_id, ts, lamport, kind, payload_json FROM mutations
+             WHERE vault_id = ?1 AND kind LIKE '%/%'
+             ORDER BY lamport ASC, ts ASC",
+        )?;
+        let rows = stmt.query_map(params![vault_id], |r| {
+            let payload_str: String = r.get(5)?;
+            Ok(serde_json::json!({
+                "id": r.get::<_, String>(0)?,
+                "vaultId": vault_id,
+                "deviceId": r.get::<_, String>(1)?,
+                "ts": r.get::<_, i64>(2)?,
+                "lamport": r.get::<_, i64>(3)?,
+                "kind": r.get::<_, String>(4)?,
+                "payload": serde_json::from_str::<JsonValue>(&payload_str)
+                    .unwrap_or(JsonValue::Null),
+            }))
+        })?;
+        rows.map(|r| r.context("loading module mutation row"))
+            .collect()
+    }
+
     /// Build the full hydration payload from SQLite.
     pub fn build_hydrate_payload(&self, vault_id: &str) -> Result<HydratePayload> {
         Ok(HydratePayload {
@@ -45,7 +75,7 @@ impl VaultDb {
             custom_field_defs: self.load_custom_field_defs(vault_id)?,
             messages: self.load_messages(vault_id)?,
             tag_usage: self.load_tag_usage(vault_id)?,
-            mutations: vec![],
+            mutations: self.load_module_mutations(vault_id)?,
             contacts: self.load_contacts(vault_id)?,
             contact_groups: self.load_contact_groups(vault_id)?,
             saved_views: self.load_saved_views(vault_id)?,
