@@ -1424,9 +1424,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
         {/* Right content */}
         {/* Wide (top/bottom-docked): cap section width so rows stay readable
             instead of stretching across the full workspace. */}
-        <div className="min-w-0 flex-1 overflow-auto @[640px]:[&>div]:max-w-3xl">
+        <div className="min-w-0 flex-1 overflow-auto">
           {activeSection === "accounts" && (
-            <div>
+            <div className="@[640px]:max-w-3xl">
               <SectionHeader>Connected accounts</SectionHeader>
               {accounts.length === 0 ? (
                 <div className="flex flex-col items-center gap-3 px-6 py-8 text-center">
@@ -1510,7 +1510,10 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
           )}
 
           {activeSection === "preferences" && (
-            <div>
+            /* Wide (top/bottom dock): preference groups flow into 2-3 CSS
+               columns instead of one narrow strip with dead space. */
+            <div className="@[900px]:columns-2 @[1500px]:columns-3">
+              <div className="break-inside-avoid">
               {/* Theme */}
               <SectionHeader>Theme</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1544,7 +1547,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Density */}
               <SectionHeader>List density</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-4">
@@ -1581,7 +1586,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Open filtered views */}
               <SectionHeader>Open filtered views</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-1">
@@ -1630,7 +1637,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
               <p className="px-4 pb-4 font-mono text-mono-xs text-text-muted">
                 ⌘/Ctrl+click always does the opposite of this setting.
               </p>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Conversation view */}
               <SectionHeader>Conversation view</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1655,7 +1664,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Show snippets */}
               <SectionHeader>Message snippets</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1680,7 +1691,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Stars */}
               <SectionHeader>Stars</SectionHeader>
               <div className="px-4 pb-4">
@@ -1773,7 +1786,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   );
                 })()}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Undo send */}
               <SectionHeader>Undo send</SectionHeader>
               <div className="flex gap-1.5 px-4 pb-4">
@@ -1801,7 +1816,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Mark as read timing */}
               <SectionHeader>Mark as read</SectionHeader>
               <div className="flex flex-col gap-1 px-4 pb-4">
@@ -1839,7 +1856,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Desktop notifications */}
               <SectionHeader>Desktop notifications</SectionHeader>
               <div className="flex gap-2 px-4 pb-4">
@@ -1864,7 +1883,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   </button>
                 ))}
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Translate */}
               <SectionHeader>Translation</SectionHeader>
               <div className="px-4 pb-4">
@@ -1886,22 +1907,31 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   Translation API v2.
                 </p>
               </div>
+              </div>
 
+              <div className="break-inside-avoid">
               {/* Panel Colors */}
               <PanelColorsSettings />
+              </div>
             </div>
           )}
 
           {activeSection === "fields" && (
-            <div className="p-4">
+            <div className="p-4 @[640px]:max-w-3xl">
               <CustomFieldsSettings />
             </div>
           )}
 
-          {activeSection === "rules" && <RulesSettings />}
+          {activeSection === "rules" && (
+            <div className="@[640px]:max-w-3xl"><RulesSettings /></div>
+          )}
 
-          {activeSection === "templates" && <TemplatesSettings />}
-          {activeSection === "calendar" && <CalendarSettings />}
+          {activeSection === "templates" && (
+            <div className="@[640px]:max-w-3xl"><TemplatesSettings /></div>
+          )}
+          {activeSection === "calendar" && (
+            <div className="@[640px]:max-w-3xl"><CalendarSettings /></div>
+          )}
 
           {activeSection === "shortcuts" && (
             <div>
@@ -1914,13 +1944,16 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
                   Reset all
                 </Button>
               </div>
-              <div className="divide-y divide-border-subtle">
+              <div className="@[900px]:columns-2 @[1500px]:columns-3">
                 {DEFAULT_SHORTCUTS.map((def) => {
                   const isRebinding = rebindingAction === def.action;
                   const customKey = keyBindings[def.action];
                   const currentKey = effectiveKey(def.action, keyBindings);
                   return (
-                    <div key={def.action} className="flex items-center gap-4 px-4 py-2.5">
+                    <div
+                      key={def.action}
+                      className="flex break-inside-avoid items-center gap-4 border-b border-border-subtle px-4 py-2.5"
+                    >
                       <div className="flex-1">
                         <span className="text-body text-text-secondary">{def.label}</span>
                         {customKey && (
@@ -2008,7 +2041,9 @@ export function SettingsPanel({ panelId }: { panelId: string }) {
             </div>
           )}
 
-          {activeSection === "relay" && <RelaySection />}
+          {activeSection === "relay" && (
+            <div className="@[640px]:max-w-3xl"><RelaySection /></div>
+          )}
         </div>
       </div>
     </Panel>
