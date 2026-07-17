@@ -14,7 +14,6 @@ import { EmailListPanel } from "@/components/email/EmailListPanel";
 import { EmailViewerPanel } from "@/components/email/EmailViewerPanel";
 import { InspectorPanel } from "@/components/inspector/InspectorPanel";
 import { EmailComposerPanel } from "@/components/email/EmailComposerPanel";
-import { HudStrip } from "@/components/hud/HudStrip";
 import { ContactsPanel } from "@/components/contacts/ContactsPanel";
 import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { CalendarPanel } from "@/components/calendar/CalendarPanel";
@@ -523,7 +522,6 @@ export function Workspace() {
             disableFloatingGroups={false}
             gap={4}
           />
-          <HudStrip />
         </div>
 
         <StatusBar />

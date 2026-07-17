@@ -279,8 +279,6 @@ interface WorkspaceState {
   setSyncProgress: (progress: { fetched: number; total: number; accountId: string } | null) => void;
 
   // HUD strip
-  hudExpanded: boolean;
-  toggleHud: () => void;
 
   // ── EP-0 mutation actions (all route through WF-OUTBOUND-MUTATION) ──────────
 
@@ -1107,8 +1105,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   // ── HUD strip ─────────────────────────────────────────────────────────────
 
-  hudExpanded: false,
-  toggleHud: () => set({ hudExpanded: !get().hudExpanded }),
 
   // ── EP-0 mutation actions ────────────────────────────────────────────────────
 

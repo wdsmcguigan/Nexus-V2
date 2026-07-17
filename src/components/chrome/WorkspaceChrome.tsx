@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useWorkspace } from "@/state/workspace";
 import { refreshAllAccounts } from "@/storage/refresh";
+import { HudStrip } from "@/components/hud/HudStrip";
 import { Button } from "@/components/ui/Button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { Kbd } from "@/components/ui/Kbd";
@@ -170,6 +171,7 @@ export function WorkspaceChrome({ onShowHistory }: ChromeProps) {
           <Settings />
         </Button>
       </Tooltip>
+      <HudStrip />
       <Tooltip label="Refresh">
         <Button
           variant="ghost"
